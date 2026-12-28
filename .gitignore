@@ -16,3 +16,6 @@ secrets.*
 .env.*
 !*.example
 !*.example.json
+
+# Reports from the real instance
+reports/

@@ -1,0 +1,15 @@
+[project]
+name = "ha-probe"
+version = "0.1.0"
+description = "Read-only survey of Home Assistant dashboards"
+requires-python = ">=3.12"
+dependencies = ["websockets>=15"]
+
+[dependency-groups]
+dev = ["pytest>=8", "ruff>=0.9"]
+
+[tool.ruff]
+line-length = 88
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
