@@ -32,6 +32,15 @@ npx lv_font_conv --bpp 4 --size 14 --font Montserrat-Medium.ttf -r 0x20-0x7F,0xA
 
 ## Simulator
 
-Not built yet (phase 4, step 2). Plan: CMake target for the PC with `LV_USE_SDL`, the same
-UI sources and a mock data model. `sdl2-compat` 2.32.76 is installed. `LV_USE_SNAPSHOT`
-renders screens to memory for screenshots without a window.
+`sim/` builds UI sources for the PC with a fake board. It uses the LVGL sources of the
+firmware build, so build the firmware first. `bringup_shot` renders without a window into
+memory, sends simulated input, checks the result and saves an image:
+
+```bash
+cmake -S sim -B sim/build -G Ninja -DCMAKE_C_COMPILER_LAUNCHER=ccache
+ninja -C sim/build
+sim/build/bringup_shot ok out.ppm
+```
+
+Always look at the image. An interactive window with `LV_USE_SDL` and a mock Home
+Assistant follow in phase 4, step 2.

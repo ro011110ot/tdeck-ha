@@ -20,19 +20,22 @@ each hardware test.
 
 ## Commands
 
-`tools/idf.sh` sets up the environment; run it from the project directory:
+`tools/idf.sh` sets up the environment; run it from `firmware/`:
 
 ```bash
-tools/idf.sh idf.py set-target esp32s3
-tools/idf.sh idf.py build
-tools/idf.sh idf.py size
-tools/idf.sh idf.py merge-bin -o merged.bin
-tools/idf.sh idf.py -p /dev/ttyACM0 monitor
+../tools/idf.sh idf.py set-target esp32s3
+../tools/idf.sh idf.py build
+../tools/idf.sh idf.py size
+../tools/idf.sh idf.py merge-bin -o merged.bin
+../tools/idf.sh idf.py -p /dev/ttyACM0 monitor
 ```
 
 `idf.py flash` writes bootloader, partition table and app: it replaces the Launcher.
 Do not use it on a device that runs the Launcher. See
 [references/launcher.md](references/launcher.md).
+
+`firmware/components/board` holds all hardware access. Its `board.h` has no ESP-IDF
+types, so UI code also builds on the PC.
 
 ## References
 

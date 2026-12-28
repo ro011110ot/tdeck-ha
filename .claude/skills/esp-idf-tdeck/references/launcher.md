@@ -17,6 +17,16 @@ and selects it as boot partition. Prefer the app-only file: SD card or Launcher 
 `merged.bin` written to 0x0 replaces the Launcher, its table and the list of installed
 firmware. Only for users without a Launcher.
 
+## Installing next to other firmware
+
+- Enough free flash: the Launcher adds a partition and changes nothing else.
+- Not enough: it shows a menu that starts with `Need ...`. Entries `Use <name> partition`
+  and `Remove ...` delete that firmware or data.
+- Exception: if no other firmware is installed but old data partitions are, it may remove
+  those (FAT or SPIFFS) without asking.
+- After a restart the last installed firmware starts, unless Enter or the trackball is
+  pressed on the Launcher start screen.
+
 ## Default 16 MB table (`support_files/custom_16Mb.csv`)
 
 | Name | Offset | Size |

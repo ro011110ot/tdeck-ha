@@ -1,6 +1,6 @@
 # ADR 0002: No Home Assistant plugin
 
-- Status: proposed (2026-12-28)
+- Status: accepted (2026-12-28)
 - Date: 2026-12-28
 
 ## Decision

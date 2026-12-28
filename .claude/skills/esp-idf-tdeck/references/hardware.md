@@ -31,6 +31,23 @@ GPIO 26 to 37 belong to flash and octal PSRAM. Do not use them.
 Display, SD and LoRa share one bus. Attach display and SD to the same `spi_master` host;
 the driver arbitrates between its devices. Never drive the bus from outside the driver.
 
+## Display and backlight
+
+- Landscape: `swap_xy` and `mirror_x`. Touch reports portrait: `x = raw_y`,
+  `y = 239 - raw_x` (Launcher and LilyGO use the same mapping on the Plus).
+- GPIO 42 drives a chip with 16 brightness steps that counts pulses. Use
+  `board_backlight_set()`, not PWM: a low phase over about 3 ms switches it off.
+
+## SD card
+
+Mount it before the display starts: a card that is not yet in SPI mode can answer other
+traffic. `board_sd_poll()` tries 20 MHz, then 4 MHz, and never formats. ESP-IDF reads
+FAT32, not exFAT.
+
+## Battery
+
+GPIO 4 through a 1:1 divider, calibrated ADC. There is no charge status signal.
+
 ## Keyboard (own ESP32-C3)
 
 - Read 1 byte: ASCII of the pressed key, 0 for none. Launcher treats 0x08 as backspace

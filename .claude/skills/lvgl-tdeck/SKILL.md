@@ -6,7 +6,7 @@ description: LVGL 9.6.1 user interface work for the 320x240 T-Deck Plus. Use whe
 # LVGL 9.6.1 on the T-Deck Plus
 
 Verified 2026-12-28 against `lvgl/lvgl` 9.6.1 and `espressif/esp_lvgl_port` 2.9.3
-sources; a button and label build for the ESP32-S3. No device or simulator run yet.
+sources; a button and label build for the ESP32-S3. The hardware test screen runs in the simulator; no device run yet.
 
 ## Rules
 

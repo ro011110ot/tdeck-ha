@@ -12,9 +12,12 @@
 | `lv_disp_*` | `lv_display_*` |
 | `lv_btn_create` | `lv_button_create` |
 
+Deprecated in 9.6: `lv_obj_add_flag` and `lv_obj_remove_flag`. Use setters such as
+`lv_obj_set_hidden()`, `lv_obj_set_scrollable()` and `lv_obj_set_clickable()`.
+
 ## Kconfig
 
-- `CONFIG_LV_COLOR_DEPTH_16=y`
+- `CONFIG_LV_COLOR_FORMAT_RGB565=y`; `LV_COLOR_DEPTH` is deprecated
 - Default heap is LVGL's own pool. `CONFIG_LV_USE_CLIB_MALLOC=y` uses the ESP-IDF heap and
   can reach PSRAM; decide by measurement.
 - `LV_USE_OS` stays `LV_OS_NONE`: `esp_lvgl_port` provides the lock.

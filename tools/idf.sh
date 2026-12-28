@@ -12,6 +12,8 @@ export ESP_ROM_ELF_DIR="$tools/esp-rom-elfs/20260528/"
 export ESP_IDF_VERSION=6.1
 gcc="$tools/xtensa-esp-elf/esp-15.2.0_20251204/xtensa-esp-elf/bin"
 export PATH="$IDF_PYTHON_ENV_PATH/bin:$gcc:$IDF_PATH/tools:$PATH"
+# Speeds up rebuilds; the build system ignores it if ccache is not installed.
+export IDF_CCACHE_ENABLE=1
 # A CC/CXX from the shell (clang) must not leak into the cross build.
 unset CC CXX
 exec "$@"
