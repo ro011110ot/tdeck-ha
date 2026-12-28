@@ -1,0 +1,42 @@
+---
+name: esp-idf-tdeck
+description: ESP-IDF v6.1.1 work for the LilyGO T-Deck Plus. Use when building, flashing or monitoring the firmware, changing sdkconfig, partitions, NVS, tasks or PSRAM use, writing drivers (display, touch, keyboard, trackball, SD, battery), or preparing images for the bmorcelli Launcher.
+---
+
+# ESP-IDF on the T-Deck Plus
+
+Verified 2026-12-28 with ESP-IDF v6.1.1, GCC esp-15.2.0_20251204 and esptool 5.7.0.
+Builds are verified. **Nothing is verified on the device yet**; update this skill after
+each hardware test.
+
+## Hard rules
+
+- Never burn eFuses and never enable flash encryption or secure boot without the user's
+  explicit approval. It is irreversible and can break the Launcher and other firmware.
+- Never call `nvs_flash_erase()`, `idf.py erase-flash` or `esptool erase-flash`. NVS is
+  shared with the Launcher and other firmware. If `nvs_flash_init()` fails, show an error.
+- Before the first flash, explain how the Launcher and other firmware survive, then wait.
+- Say "built", "simulator tested" or "device tested". Never imply more than was done.
+
+## Commands
+
+`tools/idf.sh` sets up the environment; run it from the project directory:
+
+```bash
+tools/idf.sh idf.py set-target esp32s3
+tools/idf.sh idf.py build
+tools/idf.sh idf.py size
+tools/idf.sh idf.py merge-bin -o merged.bin
+tools/idf.sh idf.py -p /dev/ttyACM0 monitor
+```
+
+`idf.py flash` writes bootloader, partition table and app: it replaces the Launcher.
+Do not use it on a device that runs the Launcher. See
+[references/launcher.md](references/launcher.md).
+
+## References
+
+- [references/hardware.md](references/hardware.md): pins, power-up order, shared SPI bus,
+  keyboard protocol, trackball
+- [references/launcher.md](references/launcher.md): images, partitions, NVS, install paths
+- [references/idf-notes.md](references/idf-notes.md): v6 API changes, PSRAM, tasks, errors

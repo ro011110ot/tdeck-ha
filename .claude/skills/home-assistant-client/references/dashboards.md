@@ -1,0 +1,41 @@
+# Dashboards
+
+## Structure
+
+`{"views": [...]}` or `{"strategy": {...}}`. A view has `cards`, or `sections` whose items
+have `cards`, or its own `strategy`; also `title`, `path`, `icon`, `subview`, `visible`,
+`badges`, `header`. Sections can nest further `sections`.
+
+- `strategy` at dashboard, view or section level: the browser computes the cards. Show the
+  area view instead.
+- `config_not_found`: automatically generated dashboard. Show the area view.
+- `custom:*` or unknown types: placeholder tile with type and entity, never an error.
+- Honour `visibility` and `disabled` on cards and sections. Conditions that cannot be
+  evaluated: show the card.
+
+## Cards
+
+| Type | Key fields |
+| --- | --- |
+| `tile` | `entity`, `primary`, `secondary`, `icon`, `color`, `features` |
+| `button` | `entity` optional, `name`, `icon`, `show_state` |
+| `entities` | `entities`: strings or row objects, `title` |
+| `glance` | `entities`, `columns` |
+| `light`, `thermostat`, `sensor` | `entity`, `name` |
+| `gauge` | `entity`, `attribute`, `min`, `max`, `severity`, `segments` |
+| `heading` | `heading`, `heading_style`, `icon`, `badges` |
+| `grid`, `vertical-stack`, `horizontal-stack` | `cards`: flatten |
+
+`name` may be a string, an object or a list. On `tile`, `name`, `hide_state` and
+`state_content` are deprecated but still occur.
+
+## Actions
+
+`tap_action`, `hold_action`: `toggle`, `perform-action`, `more-info`, `navigate`, `url`,
+`assist`, `none`, `fire-dom-event`.
+
+- Accept old `call-service` with `service` and `service_data` as well as `perform_action`
+  and `data`.
+- `confirmation` is an object with optional `text`, `title`, `confirm_text` and
+  `dismiss_text`. Its presence means: ask first.
+- `url`, `assist` and `fire-dom-event` cannot run on the device: show a short notice.

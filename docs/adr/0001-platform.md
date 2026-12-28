@@ -1,6 +1,6 @@
 # ADR 0001: Firmware platform
 
-- Status: proposed, waiting for approval
+- Status: accepted (2026-12-28)
 - Date: 2026-12-28
 
 ## Decision
