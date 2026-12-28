@@ -1,0 +1,20 @@
+[package]
+name = "rust-lvgl-spike"
+version = "0.1.0"
+edition = "2024"
+
+[[bin]]
+name = "rust-lvgl-spike"
+harness = false
+
+[profile.release]
+opt-level = "s"
+
+[dependencies]
+esp-idf-svc = "0.54.2"
+# 0.2.192 breaks esp-idf-sys 0.39.0 (esp-rs/esp-idf #673, fix not released yet).
+libc = "=0.2.191"
+lvgl-rust = { version = "=0.5.1", default-features = false, features = ["color_depth_16"] }
+
+[build-dependencies]
+embuild = "0.33.7"

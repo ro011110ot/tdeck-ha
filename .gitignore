@@ -1,0 +1,18 @@
+# Build output
+build/
+target/
+.embuild/
+managed_components/
+sdkconfig
+sdkconfig.old
+__pycache__/
+.venv/
+
+# Secrets: only *.example files may be committed
+config.json
+secrets.*
+*.token
+.env
+.env.*
+!*.example
+!*.example.json

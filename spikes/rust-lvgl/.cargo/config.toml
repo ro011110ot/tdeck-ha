@@ -1,0 +1,27 @@
+[build]
+target = "xtensa-esp32s3-espidf"
+
+[target.xtensa-esp32s3-espidf]
+linker = "ldproxy"
+runner = "espflash flash --monitor"
+rustflags = ["--cfg", "espidf_time64"]
+
+[unstable]
+build-std = ["std", "panic_abort"]
+
+[env]
+MCU = "esp32s3"
+ESP_IDF_VERSION = "v5.5.7"
+ESP_IDF_TOOLS_INSTALL_DIR = "fromenv"
+DEP_LV_CONFIG_PATH = { value = "lvgl-configuration", relative = true }
+# The ESP-IDF environment puts its own clang on PATH as `cc`; host build scripts
+# must not use it.
+CC_x86_64_unknown_linux_gnu = "/usr/bin/gcc"
+CXX_x86_64_unknown_linux_gnu = "/usr/bin/g++"
+# LVGL must be compiled with the GCC of the active ESP-IDF, without PIC.
+CC_xtensa_esp32s3_espidf = "xtensa-esp32s3-elf-gcc"
+AR_xtensa_esp32s3_espidf = "xtensa-esp32s3-elf-ar"
+CFLAGS_xtensa_esp32s3_espidf = "-fno-pic"
+
+[target.x86_64-unknown-linux-gnu]
+linker = "/usr/bin/gcc"
