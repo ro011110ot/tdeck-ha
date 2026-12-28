@@ -2,8 +2,8 @@
 
 Standalone firmware for the LilyGO T-Deck Plus to show and control Home Assistant.
 
-**Status:** hardware bring-up. The firmware only contains a hardware test screen. It has
-been built and checked on the PC, but not yet run on a device.
+**Status:** hardware bring-up. The firmware only contains a hardware test screen, which
+passed on a T-Deck Plus.
 
 ## Build
 

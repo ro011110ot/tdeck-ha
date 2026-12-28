@@ -6,8 +6,9 @@ description: ESP-IDF v6.1.1 work for the LilyGO T-Deck Plus. Use when building, 
 # ESP-IDF on the T-Deck Plus
 
 Verified 2026-12-28 with ESP-IDF v6.1.1, GCC esp-15.2.0_20251204 and esptool 5.7.0.
-Builds are verified. **Nothing is verified on the device yet**; update this skill after
-each hardware test.
+Device tested 2026-12-28 by the user, installed through the Launcher: display colours and
+orientation, touch, backlight, keyboard, trackball directions, SD hot plug, battery voltage.
+Not confirmed yet: trackball click, memory figures. Update this after each hardware test.
 
 ## Hard rules
 

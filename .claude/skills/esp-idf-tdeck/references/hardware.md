@@ -47,17 +47,18 @@ FAT32, not exFAT.
 ## Battery
 
 GPIO 4 through a 1:1 divider, calibrated ADC. There is no charge status signal.
+Device tested: 4.05 V on battery, 4.47 V with USB. A lithium cell never exceeds about
+4.25 V, so a higher reading means that USB power is connected.
 
 ## Keyboard (own ESP32-C3)
 
-- Read 1 byte: ASCII of the pressed key, 0 for none. Launcher treats 0x08 as backspace
-  and 0x0D as enter. There are no umlaut keys.
+- Read 1 byte: ASCII of the pressed key, 0 for none. Device tested: 0x08 backspace, 0x0D enter,
+  0x20 space. There are no umlaut keys.
 - `0x01 <duty>`: backlight, 0 to 255. `0x02 <duty>`: Alt+B default, must exceed 30.
 - `0x03` raw matrix mode, `0x04` key mode. Older keyboard firmware may lack these.
 - Never send 0x20 to 0x23: they drive the keyboard's firmware update.
 
 ## Trackball
 
-Falling-edge pulses, pull-ups on. Launcher maps 3 up, 15 down, 1 left, 2 right in its
-code, but defines left/right twice with opposite values. Determine directions on the
-device. GPIO 0 is also the boot strap pin: held during reset, it enters download mode.
+Falling-edge pulses, pull-ups on. **Device tested:** GPIO 3 up, 15 down, 1 left, 2 right.
+GPIO 0 is also the boot strap pin: held during reset, it enters download mode.
