@@ -6,7 +6,8 @@ description: LVGL 9.6.1 user interface work for the 320x240 T-Deck Plus. Use whe
 # LVGL 9.6.1 on the T-Deck Plus
 
 Verified 2026-12-28 against `lvgl/lvgl` 9.6.1 and `espressif/esp_lvgl_port` 2.9.3
-sources; a button and label build for the ESP32-S3. The hardware test screen runs in the simulator; no device run yet.
+sources; a button and label build for the ESP32-S3. The hardware test screen runs on the device; the
+dashboard screens run in the simulator only.
 
 ## Rules
 
@@ -15,8 +16,8 @@ sources; a button and label build for the ESP32-S3. The hardware test screen run
 - Outside the LVGL task, wrap every LVGL call in `lvgl_port_lock(0)` and
   `lvgl_port_unlock()`. LVGL event callbacks already hold the lock. Never block in them.
 - UI code includes no ESP-IDF headers, so the same files build in the simulator.
-- Everything must work by touch **and** by trackball and keyboard. Every clickable object
-  belongs to the focus group and has a visible `LV_STATE_FOCUS_KEY` style.
+- Everything must work by touch **and** by trackball and keyboard. Create
+  everything that can be activated with `ui_target()`.
 - UI strings are English; entity names and states from HA can contain umlauts.
 - Delete screens that are left; keep only the visible view alive.
 

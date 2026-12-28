@@ -1,9 +1,16 @@
 # Development
 
-## Mock server (planned, phase 4)
+## Code and tests
 
-Python with `uv`, line length 88. Scenarios: wrong token, dropped connection, large config,
-unknown card, `config_not_found`, HA restart. Maintenance calls are recorded, not executed.
+- `firmware/components/ha`: `ha_client.c` (session, requests, reconnect), `ha_dashboard.c`
+  (cards to items, visibility), `ha_areas.c` (area view), `ha_entities.c` (states). No
+  ESP-IDF, no LVGL. The caller provides transport and lock, see `ha_client.h`.
+- `sim/tests/test_ha.c`: unit tests with a fake transport.
+- `tools/mock_ha`: mock server with invented fixtures and end-to-end tests. Covered: wrong
+  token, lost connection, restart, large config, unknown card, `config_not_found`,
+  rejected action. The mock fails if a client subscribes with an empty `entity_ids`.
+- Limits: 512 KB per message, 200 items per view.
+- While Home Assistant starts, `lovelace/config` may answer `unknown_command`: retry.
 
 ## MCP
 

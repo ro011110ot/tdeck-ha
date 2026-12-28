@@ -1,0 +1,63 @@
+{
+ "areas": [
+  {
+   "area_id": "living_room",
+   "name": "Wohnzimmer"
+  },
+  {
+   "area_id": "kitchen",
+   "name": "Küche"
+  }
+ ],
+ "devices": [
+  {
+   "id": "dev1",
+   "area_id": "living_room"
+  },
+  {
+   "id": "dev2",
+   "area_id": null
+  }
+ ],
+ "entities": {
+  "entity_categories": {
+   "0": "config",
+   "1": "diagnostic"
+  },
+  "entities": [
+   {
+    "ei": "light.living_room",
+    "pl": "x",
+    "di": "dev1"
+   },
+   {
+    "ei": "climate.living_room",
+    "pl": "x",
+    "ai": "living_room"
+   },
+   {
+    "ei": "sensor.cpu",
+    "pl": "x",
+    "di": "dev1",
+    "ec": 1
+   },
+   {
+    "ei": "sensor.humidity",
+    "pl": "x",
+    "di": "dev1",
+    "hb": true
+   },
+   {
+    "ei": "sensor.temperature",
+    "pl": "x",
+    "ai": "kitchen",
+    "di": "dev1"
+   },
+   {
+    "ei": "lock.front_door",
+    "pl": "x",
+    "di": "dev2"
+   }
+  ]
+ }
+}

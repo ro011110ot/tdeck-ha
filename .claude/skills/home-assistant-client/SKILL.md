@@ -6,7 +6,8 @@ description: Home Assistant WebSocket client for the T-Deck firmware. Use when w
 # Home Assistant client
 
 Verified 2026-12-28 against `home-assistant/core` dev commit e88c07c (2027.1 dev) and
-`home-assistant/frontend` dev. Not yet verified against the user's instance.
+`home-assistant/frontend` dev. The survey in `tools/ha_probe`
+ran read-only against the user's instance (2026.12.3); the C client ran against the mock only.
 
 ## Rules
 

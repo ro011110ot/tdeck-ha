@@ -1,0 +1,341 @@
+{
+ "list": [
+  {
+   "id": "dashboard-rooms",
+   "url_path": "dashboard-rooms",
+   "title": "Zimmer",
+   "icon": null,
+   "mode": "storage",
+   "require_admin": false,
+   "show_in_sidebar": true
+  },
+  {
+   "id": "dashboard-week",
+   "url_path": "dashboard-week",
+   "title": "Wochenplan",
+   "icon": null,
+   "mode": "storage",
+   "require_admin": false,
+   "show_in_sidebar": true
+  },
+  {
+   "id": "dashboard-system",
+   "url_path": "dashboard-system",
+   "title": "Systeme",
+   "icon": null,
+   "mode": "storage",
+   "require_admin": false,
+   "show_in_sidebar": true
+  },
+  {
+   "id": "map",
+   "url_path": "map",
+   "title": "Karte",
+   "icon": null,
+   "mode": "storage",
+   "require_admin": false,
+   "show_in_sidebar": true
+  }
+ ],
+ "configs": {
+  "dashboard-rooms": {
+   "views": [
+    {
+     "title": "Räume",
+     "path": "rooms",
+     "type": "sections",
+     "sections": [
+      {
+       "type": "grid",
+       "cards": [
+        {
+         "type": "heading",
+         "heading": "Wohnzimmer",
+         "icon": "mdi:sofa",
+         "badges": [
+          {
+           "type": "entity",
+           "entity": "sensor.temperature"
+          }
+         ]
+        },
+        {
+         "type": "tile",
+         "entity": "light.living_room",
+         "name": "Deckenlicht",
+         "features": [
+          {
+           "type": "light-brightness"
+          }
+         ],
+         "tap_action": {
+          "action": "more-info"
+         },
+         "icon_tap_action": {
+          "action": "toggle"
+         }
+        },
+        {
+         "type": "custom:light-entity-card",
+         "entity": "light.bed",
+         "brightness": true
+        },
+        {
+         "type": "custom:better-thermostat-normal-climate-card",
+         "entity": "climate.living_room"
+        },
+        {
+         "type": "tile",
+         "entity": "binary_sensor.window"
+        },
+        {
+         "type": "tile",
+         "entity": "script.good_night",
+         "icon": "mdi:sleep",
+         "tap_action": {
+          "action": "perform-action",
+          "perform_action": "script.toggle",
+          "target": {
+           "entity_id": "script.good_night"
+          },
+          "confirmation": {
+           "text": "Gute Nacht starten?"
+          }
+         }
+        },
+        {
+         "type": "tile",
+         "entity": "lock.front_door",
+         "tap_action": {
+          "action": "toggle"
+         }
+        },
+        {
+         "type": "tile",
+         "entity": "input_boolean.guest_mode",
+         "tap_action": {
+          "action": "toggle"
+         },
+         "color": "green"
+        },
+        {
+         "type": "tile",
+         "entity": "sensor.next_alarm",
+         "visibility": [
+          {
+           "condition": "state",
+           "entity": "input_boolean.guest_mode",
+           "state": "off"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "type": "grid",
+       "cards": [
+        {
+         "type": "heading",
+         "heading": "Messwerte",
+         "icon": "mdi:thermometer"
+        },
+        {
+         "type": "tile",
+         "entity": "sensor.temperature"
+        },
+        {
+         "type": "tile",
+         "entity": "sensor.offline"
+        },
+        {
+         "type": "tile",
+         "entity": "sensor.missing",
+         "name": "Gelöscht"
+        },
+        {
+         "type": "custom:mushroom-chips-card",
+         "chips": []
+        },
+        {
+         "type": "history-graph",
+         "title": "Verlauf",
+         "hours_to_show": 24,
+         "entities": [
+          {
+           "entity": "sensor.temperature",
+           "name": "T"
+          },
+          {
+           "entity": "sensor.humidity"
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "title": "Leer",
+     "path": "empty",
+     "cards": []
+    }
+   ]
+  },
+  "dashboard-week": {
+   "views": [
+    {
+     "title": "Wochenplan",
+     "path": "week",
+     "type": "sections",
+     "badges": [
+      {
+       "type": "entity",
+       "entity": "input_boolean.monday_active"
+      },
+      {
+       "type": "entity",
+       "entity": "sensor.temperature"
+      }
+     ],
+     "sections": [
+      {
+       "type": "grid",
+       "cards": [
+        {
+         "type": "heading",
+         "heading": "Montag",
+         "heading_style": "title"
+        },
+        {
+         "type": "entities",
+         "entities": [
+          {
+           "entity": "input_boolean.monday_active",
+           "name": "Aktiv"
+          },
+          {
+           "entity": "input_datetime.monday_start",
+           "name": "Beginn",
+           "icon": "mdi:weather-sunset-up"
+          },
+          {
+           "entity": "input_datetime.monday_end",
+           "name": "Ende",
+           "icon": "mdi:weather-night"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "type": "grid",
+       "cards": [
+        {
+         "type": "heading",
+         "heading": "Dienstag",
+         "heading_style": "title"
+        },
+        {
+         "type": "entities",
+         "entities": [
+          {
+           "entity": "input_boolean.tuesday_active",
+           "name": "Aktiv"
+          },
+          {
+           "entity": "input_datetime.tuesday_start",
+           "name": "Beginn",
+           "icon": "mdi:weather-sunset-up"
+          },
+          {
+           "entity": "input_datetime.tuesday_end",
+           "name": "Ende",
+           "icon": "mdi:weather-night"
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "dashboard-system": {
+   "views": [
+    {
+     "title": "Systeme",
+     "path": "system",
+     "type": "sections",
+     "sections": [
+      {
+       "type": "grid",
+       "cards": [
+        {
+         "type": "heading",
+         "heading": "Server",
+         "icon": "mdi:server"
+        },
+        {
+         "type": "gauge",
+         "entity": "sensor.cpu",
+         "min": 0,
+         "max": 100,
+         "needle": true,
+         "severity": {
+          "green": 0,
+          "yellow": 70,
+          "red": 90
+         }
+        },
+        {
+         "type": "gauge",
+         "entity": "sensor.ram",
+         "min": 0,
+         "max": 100,
+         "needle": true,
+         "severity": {
+          "green": 0,
+          "yellow": 70,
+          "red": 90
+         }
+        },
+        {
+         "type": "gauge",
+         "entity": "sensor.disk",
+         "min": 0,
+         "max": 100,
+         "needle": true,
+         "severity": {
+          "green": 0,
+          "yellow": 70,
+          "red": 90
+         }
+        },
+        {
+         "type": "tile",
+         "entity": "sensor.download",
+         "icon": "mdi:download",
+         "features": [
+          {
+           "type": "trend-graph"
+          }
+         ]
+        },
+        {
+         "type": "tile",
+         "entity": "sensor.upload",
+         "icon": "mdi:upload"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "map": {
+   "strategy": {
+    "type": "map"
+   }
+  }
+ }
+}

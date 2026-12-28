@@ -1,0 +1,220 @@
+{
+ "light.living_room": {
+  "s": "on",
+  "a": {
+   "friendly_name": "Wohnzimmer Licht",
+   "brightness": 178,
+   "color_temp_kelvin": 3000,
+   "supported_color_modes": [
+    "color_temp"
+   ]
+  },
+  "c": "01",
+  "lc": 1798000000.0
+ },
+ "light.bed": {
+  "s": "off",
+  "a": {
+   "friendly_name": "Bettlicht",
+   "supported_color_modes": [
+    "brightness"
+   ]
+  },
+  "c": "01",
+  "lc": 1798000000.0
+ },
+ "climate.living_room": {
+  "s": "heat",
+  "a": {
+   "friendly_name": "Heizung",
+   "current_temperature": 20.6,
+   "temperature": 21.5,
+   "min_temp": 5,
+   "max_temp": 30,
+   "hvac_modes": [
+    "off",
+    "heat"
+   ]
+  },
+  "c": "01",
+  "lc": 1798000000.0
+ },
+ "binary_sensor.window": {
+  "s": "off",
+  "a": {
+   "friendly_name": "Fenster",
+   "device_class": "window"
+  },
+  "c": "01",
+  "lc": 1798000000.0
+ },
+ "sensor.temperature": {
+  "s": "21.4567",
+  "a": {
+   "friendly_name": "Temperatur Küche",
+   "device_class": "temperature",
+   "unit_of_measurement": "°C"
+  },
+  "c": "01",
+  "lc": 1798000000.0
+ },
+ "sensor.humidity": {
+  "s": "48",
+  "a": {
+   "friendly_name": "Luftfeuchte",
+   "device_class": "humidity",
+   "unit_of_measurement": "%"
+  },
+  "c": "01",
+  "lc": 1798000000.0
+ },
+ "sensor.next_alarm": {
+  "s": "2026-12-29T05:30:00+00:00",
+  "a": {
+   "friendly_name": "Nächster Wecker",
+   "device_class": "timestamp"
+  },
+  "c": "01",
+  "lc": 1798000000.0
+ },
+ "sensor.offline": {
+  "s": "unavailable",
+  "a": {
+   "friendly_name": "Außenfühler",
+   "device_class": "temperature",
+   "unit_of_measurement": "°C"
+  },
+  "c": "01",
+  "lc": 1798000000.0
+ },
+ "lock.front_door": {
+  "s": "locked",
+  "a": {
+   "friendly_name": "Haustür"
+  },
+  "c": "01",
+  "lc": 1798000000.0
+ },
+ "script.good_night": {
+  "s": "off",
+  "a": {
+   "friendly_name": "Gute Nacht"
+  },
+  "c": "01",
+  "lc": 1798000000.0
+ },
+ "input_boolean.guest_mode": {
+  "s": "off",
+  "a": {
+   "friendly_name": "Gästemodus"
+  },
+  "c": "01",
+  "lc": 1798000000.0
+ },
+ "input_datetime.monday_start": {
+  "s": "06:30:00",
+  "a": {
+   "friendly_name": "Montag Beginn",
+   "has_date": false,
+   "has_time": true
+  },
+  "c": "01",
+  "lc": 1798000000.0
+ },
+ "input_datetime.monday_end": {
+  "s": "22:15:00",
+  "a": {
+   "friendly_name": "Montag Ende",
+   "has_date": false,
+   "has_time": true
+  },
+  "c": "01",
+  "lc": 1798000000.0
+ },
+ "input_boolean.monday_active": {
+  "s": "on",
+  "a": {
+   "friendly_name": "Montag aktiv"
+  },
+  "c": "01",
+  "lc": 1798000000.0
+ },
+ "input_datetime.tuesday_start": {
+  "s": "07:05:00",
+  "a": {
+   "friendly_name": "Dienstag Beginn",
+   "has_date": false,
+   "has_time": true
+  },
+  "c": "01",
+  "lc": 1798000000.0
+ },
+ "input_datetime.tuesday_end": {
+  "s": "22:15:00",
+  "a": {
+   "friendly_name": "Dienstag Ende",
+   "has_date": false,
+   "has_time": true
+  },
+  "c": "01",
+  "lc": 1798000000.0
+ },
+ "input_boolean.tuesday_active": {
+  "s": "on",
+  "a": {
+   "friendly_name": "Dienstag aktiv"
+  },
+  "c": "01",
+  "lc": 1798000000.0
+ },
+ "sensor.cpu": {
+  "s": "23.4",
+  "a": {
+   "friendly_name": "CPU",
+   "unit_of_measurement": "%",
+   "state_class": "measurement"
+  },
+  "c": "01",
+  "lc": 1798000000.0
+ },
+ "sensor.ram": {
+  "s": "71",
+  "a": {
+   "friendly_name": "Arbeitsspeicher",
+   "unit_of_measurement": "%",
+   "state_class": "measurement"
+  },
+  "c": "01",
+  "lc": 1798000000.0
+ },
+ "sensor.disk": {
+  "s": "93.2",
+  "a": {
+   "friendly_name": "Datenträger",
+   "unit_of_measurement": "%",
+   "state_class": "measurement"
+  },
+  "c": "01",
+  "lc": 1798000000.0
+ },
+ "sensor.download": {
+  "s": "1240.5",
+  "a": {
+   "friendly_name": "Download",
+   "unit_of_measurement": "kB/s",
+   "state_class": "measurement"
+  },
+  "c": "01",
+  "lc": 1798000000.0
+ },
+ "sensor.upload": {
+  "s": "86.25",
+  "a": {
+   "friendly_name": "Upload",
+   "unit_of_measurement": "kB/s",
+   "state_class": "measurement"
+  },
+  "c": "01",
+  "lc": 1798000000.0
+ }
+}

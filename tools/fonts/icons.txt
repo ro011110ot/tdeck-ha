@@ -1,0 +1,22 @@
+# Material Design Icons in the firmware. Order does not matter; names as in Home Assistant.
+account alarm alarm-light alert alert-circle alpha-a-circle alpha-b-circle air-conditioner
+arrow-left battery battery-charging battery-low battery-outline bed blinds blinds-open bluetooth
+briefcase-outline briefcase-variant brightness-6 bullhorn calendar calendar-clock
+calendar-weekend camera car cast ceiling-light chart-line check check-circle chevron-right
+clock clock-outline close cloud-outline cog cpu-64-bit cup-water current-ac curtains
+curtains-closed desk-lamp dishwasher door door-closed door-open download eye fan fire
+flash floor-lamp fridge garage garage-open gauge gesture-tap-button harddisk heat-wave
+help-circle-outline home home-assistant home-automation home-import-outline home-outline home-thermometer
+key lamp lan-connect lan-disconnect laptop leaf lightbulb lightbulb-group
+lightbulb-outline lightning-bolt lock lock-open looks map-marker memory menu
+microphone molecule-co2 motion-sensor motion-sensor-off music network
+numeric palette pause phone play play-pause power power-plug power-plug-off
+power-socket-de printer-3d radiator radiator-off refresh remote robot robot-vacuum
+router-wireless script-text server shape shield-home skip-next skip-previous sleep
+smoke-detector snowflake sofa solar-power speaker speedometer sprinkler stop
+string-lights sun-wireless television thermometer thermostat thermostat-box timer-outline
+toggle-switch toggle-switch-off trash-can upload video vibrate volume-high
+volume-off wall-sconce washing-machine water water-boiler water-percent
+weather-cloudy weather-night weather-partly-cloudy weather-rainy weather-sunny
+weather-sunset-down weather-sunset-up weather-windy wifi wifi-off window-closed
+window-open window-open-variant window-shutter window-shutter-open wrench

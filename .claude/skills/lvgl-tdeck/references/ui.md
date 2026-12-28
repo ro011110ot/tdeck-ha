@@ -1,46 +1,51 @@
 # UI
 
+## Code
+
+`firmware/components/ui`: `ui.c` (status bar, pages, focus, dialogs), `ui_view.c` (items of
+a dashboard view), `ui_format.c` (states to text, icon and colour). It knows only LVGL and
+the `ha` component.
+
+- `ui_client_changed()` only sets flags; a 30 ms timer does the work. Until then the items
+  of the old view may be freed: callbacks check `ui_view_is_outdated()` first.
+- Pages are a stack. Delete them with `pop_page()`, which is safe inside their own events.
+- Labels with `LV_LABEL_LONG_MODE_DOTS` return the **shortened** text from
+  `lv_label_get_text()`. Never read a name back from a label.
+
 ## Layout for 320x240
 
-Project conventions, to be refined in the simulator:
-
-- Status bar 20 px; content 320 x 220, vertical scrolling only.
-- Tiles in two columns, at least 44 px high. Lists use full-width rows.
-- Long names: `LV_LABEL_LONG_MODE_DOTS`, not wrapping.
+- Status bar 22 px, tiles in two columns (46 px high), full-width rows (34 px), gap 6 px.
+- Names use 14 px and fall back to 12 px in tiles. Badges end with a new flex line.
+- Values from before a connection loss get a dark veil, not layered opacity: that would
+  need extra draw memory on the device.
 
 ## Input
 
-- One `lv_group_t` per screen; assign it with `lv_indev_set_group()`.
-- The trackball becomes a keypad input device: directions send `LV_KEY_*`, click sends
-  `LV_KEY_ENTER`. `lv_gridnav_add()` moves the focus in two dimensions inside a container.
-- The keyboard is a second keypad device in the same group.
-- A dialog gets its own group; restore the old one when it closes.
+- `ui_target()` creates everything that can be focused and activated. Touch and keys use
+  the same events: `LV_EVENT_SHORT_CLICKED` and `LV_EVENT_LONG_PRESSED`.
+- Trackball and keyboard call `ui_key()`. The focus moves to the closest target in the
+  wanted direction, so there are no LVGL groups.
+- Default for a tap: toggle for light, switch, input_boolean, fan and humidifier, details
+  for everything else. Locks always ask first.
 
 ## Fonts and icons
 
-- Built-in Montserrat fonts contain only 0x20-0x7F, the degree sign and the bullet, plus
-  symbols. **They have no umlauts.**
-- Generate fonts with `lv_font_conv` (npm, run through `npx`). It is not installed yet and
-  the call below is untested:
-
-```bash
-npx lv_font_conv --bpp 4 --size 14 --font Montserrat-Medium.ttf -r 0x20-0x7F,0xA0-0xFF,0x20AC --format lvgl --no-compress -o font_14.c
-```
-
-- HA icons are `mdi:*` names. Build one font from Material Design Icons with a fixed
-  subset, a name-to-code table and a fallback icon.
+- `uv run --no-project tools/fonts/build_fonts.py` generates Montserrat with umlauts and
+  the icons listed in `tools/fonts/icons.txt`. Unknown icons show `shape`.
+- LVGL's built-in fonts have no umlauts.
 
 ## Simulator
 
-`sim/` builds UI sources for the PC with a fake board. It uses the LVGL sources of the
-firmware build, so build the firmware first. `bringup_shot` renders without a window into
-memory, sends simulated input, checks the result and saves an image:
+`sim/` builds the `ha` and `ui` components for the PC with strict warnings and sanitizers.
+Build the firmware first, because it downloads LVGL and cJSON.
 
 ```bash
 cmake -S sim -B sim/build -G Ninja -DCMAKE_C_COMPILER_LAUNCHER=ccache
-ninja -C sim/build
-sim/build/bringup_shot ok out.ppm
+ninja -C sim/build && sim/build/test_ha
+cd tools/mock_ha && uv run pytest -n 3     # screenshots in sim/build/shots
 ```
 
-Always look at the image. An interactive window with `LV_USE_SDL` and a mock Home
-Assistant follow in phase 4, step 2.
+Always look at the screenshots. For a window, start `uv run mock_ha.py` in
+`tools/mock_ha`, then `sim/build/tdeck_sim ws://127.0.0.1:8123/api/websocket`. Keys:
+arrows, enter, backspace, `m` menu, `h` hold, `n`/`p` view. The window mode is built, but
+was not tried yet.
