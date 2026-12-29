@@ -20,7 +20,7 @@ Source: local documentation in `$IDF_PATH/docs/en` and the spikes in this reposi
 
 - A `config_t` has about 4 KB: never put it on the stack of a task.
 
-## Tasks (built, not yet measured on the device)
+## Tasks (run on the device)
 
 | Task | Core | Work |
 | --- | --- | --- |
@@ -45,6 +45,9 @@ Source: local documentation in `$IDF_PATH/docs/en` and the spikes in this reposi
 | Boot loop after a flash mode change | Reported in earlier T-Deck work with octal flash mode; keep the default DIO/QIO |
 
 ## Console
+
+`idf.py monitor` restarts the device. Use `monitor --no-reset` to watch a running one, and
+never open the port twice: both readers lose lines.
 
 `CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y` uses the built-in USB port. If a firmware breaks
 USB, hold the trackball (GPIO 0) during reset to enter download mode.

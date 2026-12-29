@@ -2,9 +2,8 @@
 
 Standalone firmware for the LilyGO T-Deck Plus to show and control Home Assistant.
 
-**Status:** in development. Display and inputs passed a test on a T-Deck Plus. Setup,
-dashboards and simple switching work in the simulator against a mock server and still have
-to be tested on the device.
+**Status:** in development. Setup, live dashboards and simple switching were tested on a
+T-Deck Plus.
 
 ## Setup
 

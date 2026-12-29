@@ -24,6 +24,8 @@ firmware. Only for users without a Launcher.
   and `Remove ...` delete that firmware or data.
 - Exception: if no other firmware is installed but old data partitions are, it may remove
   those (FAT or SPIFFS) without asking.
+- A larger image can get a new partition next to the old one with the same name. The log
+  line `tdeck-ha ... in partition` shows which one runs.
 - After a restart the last installed firmware starts, unless Enter or the trackball is
   pressed on the Launcher start screen.
 

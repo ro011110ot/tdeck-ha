@@ -8,7 +8,12 @@ description: ESP-IDF v6.1.1 work for the LilyGO T-Deck Plus. Use when building, 
 Verified 2026-12-28 with ESP-IDF v6.1.1, GCC esp-15.2.0_20251204 and esptool 5.7.0.
 Device tested 2026-12-28 by the user, installed through the Launcher: display colours and
 orientation, touch, backlight, keyboard, trackball directions, SD hot plug, battery voltage.
-Not confirmed yet: trackball click, memory figures, Wi-Fi, TLS, setup page, NVS. Update this after each hardware test.
+Second test 2026-12-29: Wi-Fi, TLS with the certificate bundle, setup page, import from the
+SD card, NVS, trackball click, display timeout, reconnect after Wi-Fi loss, live values and
+switching. After 2 minutes 158 KB internal RAM and 7.5 MB PSRAM were free. Not confirmed
+yet: long press, removing secrets from the file, mDNS search, setup by keyboard, a run of
+1 hour. One certificate error at the first setup was not explained. Update this after each
+hardware test.
 
 ## Hard rules
 
