@@ -1,6 +1,7 @@
 #include "board.h"
 #include "board_private.h"
 #include "esp_check.h"
+#include "esp_heap_caps.h"
 #include "esp_lcd_panel_io.h"
 #include "esp_lcd_panel_ops.h"
 #include "esp_lcd_panel_st7789.h"
@@ -8,9 +9,55 @@
 #include "esp_rom_sys.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "lvgl.h"
 
 #define LCD_CLOCK_HZ (40 * 1000 * 1000)
 #define BACKLIGHT_OFF_MS 5
+#define UI_STACK_BYTES 12288
+
+/* Memory of LVGL (CONFIG_LV_USE_CUSTOM_MALLOC): objects go to PSRAM, because internal RAM
+ * is needed for Wi-Fi and TLS. */
+void lv_mem_init(void)
+{
+}
+
+void lv_mem_deinit(void)
+{
+}
+
+lv_mem_pool_t lv_mem_add_pool(void *memory, size_t bytes)
+{
+    return NULL;
+}
+
+void lv_mem_remove_pool(lv_mem_pool_t pool)
+{
+}
+
+void *lv_malloc_core(size_t size)
+{
+    return heap_caps_malloc_prefer(size, 2, MALLOC_CAP_SPIRAM, MALLOC_CAP_DEFAULT);
+}
+
+void *lv_realloc_core(void *memory, size_t size)
+{
+    return heap_caps_realloc_prefer(memory, size, 2, MALLOC_CAP_SPIRAM,
+                                    MALLOC_CAP_DEFAULT);
+}
+
+void lv_free_core(void *memory)
+{
+    heap_caps_free(memory);
+}
+
+void lv_mem_monitor_core(lv_mem_monitor_t *monitor)
+{
+}
+
+lv_result_t lv_mem_test_core(void)
+{
+    return LV_RESULT_OK;
+}
 
 void board_backlight_set(uint8_t level)
 {
@@ -75,6 +122,7 @@ void board_display_init(void)
 
     lvgl_port_cfg_t port = ESP_LVGL_PORT_INIT_CONFIG();
     port.task_affinity = 1;
+    port.task_stack = UI_STACK_BYTES;
     ESP_ERROR_CHECK(lvgl_port_init(&port));
     const lvgl_port_display_cfg_t display = {
         .io_handle = io,

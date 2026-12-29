@@ -190,6 +190,38 @@ static void test_wrong_token_is_final(void)
     teardown();
 }
 
+static void test_disabled_and_new_token(void)
+{
+    setup();
+    ha_client_set_enabled(&s_client, false);
+    tick(600000);
+    CHECK(s_client.state == HA_OFFLINE && s_fake.opened == 0);
+    ha_client_set_enabled(&s_client, true);
+    tick(1);
+    CHECK(s_fake.opened == 1);
+    ha_client_opened(&s_client);
+    receive("{\"type\":\"auth_required\"}");
+    receive("{\"type\":\"auth_invalid\"}");
+    ha_client_closed(&s_client);
+    /* New settings: offline, new token, connect. */
+    ha_client_set_enabled(&s_client, false);
+    ha_client_set_token(&s_client, "new");
+    CHECK(s_client.state == HA_OFFLINE);
+    /* The old connection may still deliver something. */
+    receive("{\"type\":\"auth_ok\",\"ha_version\":\"1\"}");
+    ha_client_closed(&s_client);
+    tick(60000);
+    CHECK(s_client.state == HA_OFFLINE && s_fake.opened == 1);
+    ha_client_set_enabled(&s_client, true);
+    tick(1);
+    CHECK(s_fake.opened == 2);
+    ha_client_opened(&s_client);
+    receive("{\"type\":\"auth_required\"}");
+    CHECK(strcmp(cJSON_GetObjectItem(sent("auth"), "access_token")->valuestring, "new") ==
+          0);
+    teardown();
+}
+
 static void test_reconnect_with_backoff(void)
 {
     setup();
@@ -447,6 +479,7 @@ int main(void)
 {
     test_login_and_subscription();
     test_wrong_token_is_final();
+    test_disabled_and_new_token();
     test_reconnect_with_backoff();
     test_ping();
     test_areas_replace_missing_config();

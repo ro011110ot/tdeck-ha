@@ -2,8 +2,35 @@
 
 Standalone firmware for the LilyGO T-Deck Plus to show and control Home Assistant.
 
-**Status:** in development. A hardware test screen passed on a T-Deck Plus. The dashboard
-screens work in the simulator against a mock server; the firmware does not use them yet.
+**Status:** in development. Display and inputs passed a test on a T-Deck Plus. Setup,
+dashboards and simple switching work in the simulator against a mock server and still have
+to be tested on the device.
+
+## Setup
+
+On the first start the device offers three ways, all with the same values:
+
+1. **Phone or PC:** the device opens its own Wi-Fi with a random password and shows a QR
+   code. Open `http://192.168.4.1` and fill in the form.
+2. **On the device:** choose the Wi-Fi and Home Assistant, type password and token.
+3. **SD card:** copy [`docs/config.example.json`](docs/config.example.json) to
+   `/tdeck-ha/config.json` and fill it in.
+
+All fields, precedence and security notes: [`docs/configuration.md`](docs/configuration.md).
+Change or delete the settings later in the menu under Settings.
+
+| Input | Action |
+| --- | --- |
+| Trackball, Enter | Move, activate |
+| Hold the trackball, `h` | Hold action or details |
+| Backspace | Back |
+| `m`, `n`, `p` | Menu, next view, previous view |
+
+## Known limits
+
+- The token is stored unencrypted, see [ADR 0003](docs/adr/0003-secrets.md).
+- Certificates are checked against known authorities or your own CA, but not for expiry.
+- Only one language: English. Names and values come from Home Assistant.
 
 ## Build
 
@@ -27,7 +54,7 @@ Do not use `idf.py flash` on a device with the Launcher: it replaces the Launche
 | Path | Content |
 | --- | --- |
 | `firmware/` | ESP-IDF project |
-| `firmware/components/` | `board` hardware, `ha` client, `ui` screens |
+| `firmware/components/` | `board` hardware, `config` settings, `ha` client, `net` network, `ui` screens |
 | `sim/` | PC simulator and unit tests |
 | `tools/mock_ha/` | Mock server and end-to-end tests |
 | `tools/fonts/` | Generator for fonts and icons |
@@ -39,6 +66,7 @@ Do not use `idf.py flash` on a device with the Launcher: it replaces the Launche
 ```bash
 cmake -S sim -B sim/build -G Ninja      # after the first firmware build
 ninja -C sim/build && sim/build/test_ha
+sim/build/test_config docs/config.example.json
 cd tools/mock_ha && uv run pytest -n 3
 ```
 

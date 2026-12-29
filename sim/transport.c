@@ -1,10 +1,12 @@
 #include "transport.h"
 
 #include <curl/curl.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
-static const char *s_url;
+static char s_url[256];
+static const char *s_error = "";
 static CURL *s_curl;
 static bool s_want_open;
 static bool s_want_close;
@@ -33,9 +35,18 @@ static void on_close(void *context)
     s_want_close = true;
 }
 
-void transport_init(ha_client_config_t *config, const char *websocket_url)
+void transport_set_url(const char *websocket_url)
 {
-    s_url = websocket_url;
+    snprintf(s_url, sizeof(s_url), "%s", websocket_url);
+}
+
+const char *transport_error(void)
+{
+    return s_error;
+}
+
+void transport_init(ha_client_config_t *config)
+{
     config->open = on_open;
     config->send = on_send;
     config->close = on_close;
@@ -58,7 +69,9 @@ static void connect_now(ha_client_t *client)
     curl_easy_setopt(s_curl, CURLOPT_URL, s_url);
     curl_easy_setopt(s_curl, CURLOPT_CONNECT_ONLY, 2L);
     curl_easy_setopt(s_curl, CURLOPT_CONNECTTIMEOUT, 5L);
-    if (curl_easy_perform(s_curl) == CURLE_OK) {
+    CURLcode code = curl_easy_perform(s_curl);
+    s_error = code == CURLE_OK ? "" : "server cannot be reached";
+    if (code == CURLE_OK) {
         ha_client_opened(client);
     } else {
         hang_up();

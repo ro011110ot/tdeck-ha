@@ -1,0 +1,21 @@
+{
+  "wifi": {
+    "ssid": "YOUR_WIFI_NAME",
+    "password": "YOUR_WIFI_PASSWORD"
+  },
+  "home_assistant": {
+    "url": "https://homeassistant.example:8123",
+    "token": "YOUR_LONG_LIVED_ACCESS_TOKEN",
+    "dashboard": ""
+  },
+  "device": {
+    "name": "T-Deck",
+    "pin": "",
+    "timezone": "CET-1CEST,M3.5.0,M10.5.0/3",
+    "brightness": 12,
+    "display_timeout": 60
+  },
+  "maintenance": {
+    "enabled": false
+  }
+}

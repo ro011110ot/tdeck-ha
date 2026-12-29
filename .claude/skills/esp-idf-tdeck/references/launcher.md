@@ -41,5 +41,7 @@ Other partitions are created at run time. Therefore:
 - Find partitions with `esp_partition_find_first()`. Never assume offsets or a data
   partition of our own; the SD card is the only file storage.
 - Use one NVS namespace of our own and store little. Erase only keys in that namespace.
+  It is `tdeck_ha`: `config` (JSON blob) and `file_crc` (last seen file on the SD card).
 - Call `esp_wifi_set_storage(WIFI_STORAGE_RAM)` so the Wi-Fi driver does not write its
-  shared namespace.
+  shared namespace. `CONFIG_ESP_WIFI_NVS_ENABLED` and
+  `CONFIG_ESP_PHY_CALIBRATION_AND_DATA_STORAGE` are off for the same reason.

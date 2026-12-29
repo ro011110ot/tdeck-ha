@@ -1,27 +1,214 @@
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+
 #include "board.h"
-#include "bringup_screen.h"
+#include "cJSON.h"
 #include "esp_app_desc.h"
 #include "esp_heap_caps.h"
 #include "esp_log.h"
-#include "esp_partition.h"
 #include "esp_ota_ops.h"
-#include "esp_timer.h"
+#include "esp_partition.h"
+#include "esp_system.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "input.h"
+#include "net.h"
+#include "network.h"
+#include "settings.h"
 
-#define STATUS_PERIOD_MS 2000
+#define LOOP_MS 1000
+#define BATTERY_SECONDS 10
+#define MEMORY_SECONDS 60
+/* Without a cable the battery stays below 4.2 V. */
+#define USB_POWER_MV 4250
+#define CLOCK_IS_SET_AFTER 1700000000
+
+#define REQUEST_SAVE (1u << 0)
+#define REQUEST_IMPORT (1u << 1)
+#define REQUEST_CLEAN (1u << 2)
+#define REQUEST_RESET (1u << 3)
 
 static const char *TAG = "main";
 
-static void log_inputs(void)
+static ha_client_t s_client;
+static TaskHandle_t s_main_task;
+static config_t s_settings; /* Protected by the UI lock. */
+static config_t s_scratch;  /* Only used by the main task, too large for the stack. */
+
+/* --- Called by the user interface with the lock --- */
+
+static void save_config(const config_t *config)
 {
-    uint32_t pulses[BOARD_TRACKBALL_LINES];
-    board_trackball_read(pulses);
-    ESP_LOGI(TAG, "trackball G%d:%lu G%d:%lu G%d:%lu G%d:%lu",
-             board_trackball_gpios[0], (unsigned long)pulses[0],
-             board_trackball_gpios[1], (unsigned long)pulses[1],
-             board_trackball_gpios[2], (unsigned long)pulses[2],
-             board_trackball_gpios[3], (unsigned long)pulses[3]);
+    s_settings = *config;
+    input_set_display(config->brightness, config->display_timeout_s);
+    xTaskNotify(s_main_task, REQUEST_SAVE, eSetBits);
+}
+
+static void import_file(void)
+{
+    xTaskNotify(s_main_task, REQUEST_IMPORT, eSetBits);
+}
+
+static void clean_file(void)
+{
+    xTaskNotify(s_main_task, REQUEST_CLEAN, eSetBits);
+}
+
+static void reset(void)
+{
+    xTaskNotify(s_main_task, REQUEST_RESET, eSetBits);
+}
+
+static void set_brightness(int level)
+{
+    input_set_display(level, s_settings.display_timeout_s);
+}
+
+static const ui_platform_t s_platform = {
+    .scan_wifi = network_scan_wifi,
+    .find_servers = network_find_servers,
+    .start_portal = network_start_portal,
+    .stop_portal = network_stop_portal,
+    .try_config = network_try_config,
+    .save_config = save_config,
+    .import_file = import_file,
+    .clean_file = clean_file,
+    .reset = reset,
+    .set_brightness = set_brightness,
+};
+
+/* --- Client callbacks --- */
+
+static void lock(void *context)
+{
+    board_ui_lock();
+}
+
+static void unlock(void *context)
+{
+    board_ui_unlock();
+}
+
+static void changed(void *context, unsigned what)
+{
+    ui_client_changed(what);
+}
+
+/* --- Main task --- */
+
+static void show_message(const char *text)
+{
+    board_ui_lock();
+    ui_show_message(text);
+    board_ui_unlock();
+}
+
+static void set_timezone(const char *timezone)
+{
+    setenv("TZ", timezone, 1);
+    tzset();
+}
+
+static void save_now(void)
+{
+    board_ui_lock();
+    s_scratch = s_settings;
+    board_ui_unlock();
+    set_timezone(s_scratch.timezone);
+    if (!settings_save(&s_scratch)) {
+        show_message("The settings could not be saved");
+    }
+}
+
+static void import_now(void)
+{
+    char error[CONFIG_ERROR_SIZE];
+    board_ui_lock();
+    s_scratch = s_settings;
+    board_ui_unlock();
+    bool ok = settings_import(&s_scratch, error);
+    board_ui_lock();
+    if (ok) {
+        ui_settings_received(&s_scratch, true);
+    } else {
+        ui_import_failed(error);
+    }
+    board_ui_unlock();
+}
+
+static void handle_requests(uint32_t requests)
+{
+    if (requests & REQUEST_SAVE) {
+        save_now();
+    }
+    if (requests & REQUEST_IMPORT) {
+        import_now();
+    }
+    if (requests & REQUEST_CLEAN) {
+        show_message(settings_clean_file() ? "The file contains no secrets any more"
+                                           : "The file could not be changed");
+    }
+    if (requests & REQUEST_RESET) {
+        settings_reset();
+        esp_restart();
+    }
+}
+
+static int battery_percent(int millivolts)
+{
+    /* Typical discharge curve of a lithium cell with a small load. */
+    static const struct {
+        int millivolts, percent;
+    } curve[] = {{3300, 0},  {3600, 8},  {3700, 25}, {3750, 40},
+                 {3850, 60}, {3950, 75}, {4100, 92}, {4180, 100}};
+    size_t last = sizeof(curve) / sizeof(curve[0]) - 1;
+    if (millivolts <= curve[0].millivolts) {
+        return 0;
+    }
+    for (size_t i = 1; i <= last; i++) {
+        if (millivolts < curve[i].millivolts) {
+            return curve[i - 1].percent +
+                   (millivolts - curve[i - 1].millivolts) *
+                       (curve[i].percent - curve[i - 1].percent) /
+                       (curve[i].millivolts - curve[i - 1].millivolts);
+        }
+    }
+    return 100;
+}
+
+static void update_status(bool read_battery)
+{
+    static ui_status_t status = {.battery_percent = -1};
+    if (read_battery) {
+        int millivolts = board_battery_mv();
+        status.usb_power = millivolts > USB_POWER_MV;
+        status.battery_percent = millivolts < 0 ? -1 : battery_percent(millivolts);
+    }
+    status.wifi_connected = wifi_state() == UI_NET_CONNECTED;
+    time_t now = time(NULL);
+    if (now > CLOCK_IS_SET_AFTER) {
+        struct tm local;
+        localtime_r(&now, &local);
+        strftime(status.time, sizeof(status.time), "%H:%M", &local);
+    }
+    board_ui_lock();
+    ui_set_status(&status);
+    board_ui_unlock();
+}
+
+static void log_memory(void)
+{
+    ESP_LOGI(TAG, "free: internal %u KB (lowest %u, largest block %u), PSRAM %u KB",
+             (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024,
+             (unsigned)heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL) / 1024,
+             (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL) / 1024,
+             (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM) / 1024);
+}
+
+static void *psram_malloc(size_t size)
+{
+    return heap_caps_malloc_prefer(size, 2, MALLOC_CAP_SPIRAM, MALLOC_CAP_DEFAULT);
 }
 
 void app_main(void)
@@ -30,31 +217,61 @@ void app_main(void)
     ESP_LOGI(TAG, "tdeck-ha %s in partition %s at 0x%lx, %lu KB",
              esp_app_get_description()->version, app->label,
              (unsigned long)app->address, (unsigned long)app->size / 1024);
+    s_main_task = xTaskGetCurrentTaskHandle();
+    cJSON_InitHooks(&(cJSON_Hooks){.malloc_fn = psram_malloc, .free_fn = free});
 
     board_init();
+    board_sd_t card;
+    board_sd_poll(&card);
+    bool storage_ok = settings_init();
+    config_set_defaults(&s_settings);
+    bool complete = settings_load(&s_settings);
+    set_timezone(s_settings.timezone);
+
+    ha_client_config_t config = {.lock = lock, .unlock = unlock, .changed = changed};
+    network_init(&config);
+    ha_client_init(&s_client, &config, s_settings.token);
+
     board_ui_lock();
-    bringup_screen_create();
+    ha_client_set_enabled(&s_client, false);
+    ha_client_select_dashboard(&s_client,
+                               s_settings.dashboard[0] ? s_settings.dashboard : NULL);
+    network_start(&s_client);
+    ui_create(&s_client, &s_platform, &s_settings);
+    input_init();
+    if (complete) {
+        network_try_config(&s_settings);
+    }
+    if (!storage_ok) {
+        ui_show_message("The storage is not readable, settings cannot be saved");
+    }
     board_ui_unlock();
+
     /* Let the first frame arrive before the light goes on. */
     vTaskDelay(pdMS_TO_TICKS(100));
-    board_backlight_set(BOARD_BACKLIGHT_MAX);
+    board_ui_lock();
+    input_set_display(s_settings.brightness, s_settings.display_timeout_s);
+    board_ui_unlock();
 
-    while (true) {
-        bringup_status_t status = {
-            .battery_mv = board_battery_mv(),
-            .free_internal_kb = heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024,
-            .free_psram_kb = heap_caps_get_free_size(MALLOC_CAP_SPIRAM) / 1024,
-            .uptime_s = esp_timer_get_time() / 1000000,
-        };
-        board_sd_poll(&status.sd);
-        board_ui_lock();
-        bringup_screen_update(&status);
-        board_ui_unlock();
-        ESP_LOGI(TAG, "sd %s, battery %d mV, free %lu KB internal, %lu KB PSRAM",
-                 status.sd.mounted ? "mounted" : status.sd.error, status.battery_mv,
-                 (unsigned long)status.free_internal_kb,
-                 (unsigned long)status.free_psram_kb);
-        log_inputs();
-        vTaskDelay(pdMS_TO_TICKS(STATUS_PERIOD_MS));
+    if (settings_file_is_new()) {
+        if (complete) {
+            board_ui_lock();
+            ui_offer_import();
+            board_ui_unlock();
+        } else {
+            import_now();
+        }
+    }
+
+    for (unsigned second = 0;; second++) {
+        if (second % MEMORY_SECONDS == 0) {
+            log_memory();
+        }
+        update_status(second % BATTERY_SECONDS == 0);
+        board_sd_poll(&card);
+        uint32_t requests = 0;
+        if (xTaskNotifyWait(0, UINT32_MAX, &requests, pdMS_TO_TICKS(LOOP_MS)) == pdTRUE) {
+            handle_requests(requests);
+        }
     }
 }

@@ -73,6 +73,7 @@ typedef struct {
     ha_entities_t entities;
 
     /* Internal. */
+    bool enabled;
     uint32_t now_ms;
     uint32_t next_id;
     uint32_t subscription;
@@ -97,6 +98,12 @@ void ha_client_received(ha_client_t *client, const char *text, size_t length);
 void ha_client_dropped_message(ha_client_t *client);
 /* Call at least once per second with a millisecond clock that may wrap. */
 void ha_client_tick(ha_client_t *client, uint32_t now_ms);
+
+/* Control, call with the lock. */
+/* While disabled the client stays offline, for example without Wi-Fi. Enabling starts
+ * with an attempt at once, also after a rejected token. */
+void ha_client_set_enabled(ha_client_t *client, bool enabled);
+void ha_client_set_token(ha_client_t *client, const char *token);
 
 /* User interface, call with the lock. */
 void ha_client_select_dashboard(ha_client_t *client, const char *url_path);

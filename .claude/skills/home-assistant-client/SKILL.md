@@ -20,7 +20,9 @@ ran read-only against the user's instance (2026.12.3); the C client ran against 
 - `lovelace/config` and `subscribe_entities` are undocumented. Keep them in one module and
   handle every error.
 - `auth_invalid` is final: stop and ask for a new token. HA counts failed logins and may
-  ban the address, so never retry with the same token.
+  ban the address, so never retry with the same token. `ha_client_set_enabled()` clears
+  this state: call it only after new settings or on the user's request, not when Wi-Fi
+  returns.
 
 ## References
 

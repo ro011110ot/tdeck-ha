@@ -11,7 +11,7 @@
 #define REFRESH_MS 30
 #define TOAST_MS 4000
 #define TARGET_BIT 0 /* User flag of objects that can be focused. */
-#define MAX_PAGES 4
+#define MAX_PAGES 12
 
 static ha_client_t *s_client;
 static unsigned s_changes;
@@ -27,6 +27,7 @@ static lv_obj_t *s_notice; /* Text in the middle if there is nothing to show. */
 static struct {
     lv_obj_t *root;
     lv_obj_t *focus; /* Focused object, restored when the page is on top again. */
+    void (*on_close)(void);
 } s_pages[MAX_PAGES];
 static int s_top;
 
@@ -85,14 +86,14 @@ lv_obj_t *ui_target(lv_obj_t *parent, int32_t width, int32_t height,
     return target;
 }
 
-static bool is_hold(lv_event_t *event)
+bool ui_is_hold(lv_event_t *event)
 {
     return lv_event_get_code(event) == LV_EVENT_LONG_PRESSED;
 }
 
 /* --- Focus --- */
 
-static void set_focus(lv_obj_t *target)
+void ui_set_focus(lv_obj_t *target)
 {
     lv_obj_t *old = s_pages[s_top].focus;
     if (old && old != target) {
@@ -172,7 +173,7 @@ static void move_focus(ui_key_t direction)
     }
     lv_obj_t *next = find_target(direction, &from);
     if (next) {
-        set_focus(next);
+        ui_set_focus(next);
     }
 }
 
@@ -198,7 +199,7 @@ static lv_obj_t *add_page_root(void)
     return root;
 }
 
-static lv_obj_t *push_page(void)
+lv_obj_t *ui_push_page(void (*on_close)(void))
 {
     if (s_top + 1 == MAX_PAGES) {
         return NULL;
@@ -206,11 +207,12 @@ static lv_obj_t *push_page(void)
     s_top++;
     s_pages[s_top].root = add_page_root();
     s_pages[s_top].focus = NULL;
+    s_pages[s_top].on_close = on_close;
     lv_obj_move_foreground(s_toast);
     return s_pages[s_top].root;
 }
 
-static void pop_page(void)
+void ui_pop_page(void)
 {
     if (s_top > 0) {
         /* Usually called by a child of this page, so do not delete it right now. */
@@ -219,28 +221,42 @@ static void pop_page(void)
         if (s_details.page == s_pages[s_top].root) {
             s_details.page = NULL;
         }
+        void (*on_close)(void) = s_pages[s_top].on_close;
         s_pages[s_top].root = s_pages[s_top].focus = NULL;
         s_top--;
+        if (on_close) {
+            on_close();
+        }
     }
 }
 
-static void pop_all_pages(void)
+void ui_pop_all_pages(void)
 {
     while (s_top > 0) {
-        pop_page();
+        ui_pop_page();
     }
 }
 
-static lv_obj_t *add_page_heading(lv_obj_t *page, const char *text)
+lv_obj_t *ui_top_page(void)
 {
-    lv_obj_t *label = ui_label(page, &font_text_14, COLOR_DIM);
+    return s_pages[s_top].root;
+}
+
+lv_obj_t *ui_add_text(lv_obj_t *page, const char *text, lv_color_t color)
+{
+    lv_obj_t *label = ui_label(page, &font_text_14, color);
     lv_obj_set_width(label, FULL_WIDTH);
     lv_label_set_text(label, text);
     return label;
 }
 
-static lv_obj_t *add_page_row(lv_obj_t *page, const char *icon, const char *text,
-                              lv_event_cb_t callback, void *user_data)
+lv_obj_t *ui_add_heading(lv_obj_t *page, const char *text)
+{
+    return ui_add_text(page, text, COLOR_DIM);
+}
+
+lv_obj_t *ui_add_row(lv_obj_t *page, const char *icon, const char *text,
+                     lv_event_cb_t callback, void *user_data)
 {
     lv_obj_t *row = ui_target(page, FULL_WIDTH, 36, callback, user_data);
     lv_obj_t *symbol = ui_label(row, &font_icon_16, COLOR_DIM);
@@ -276,6 +292,7 @@ void ui_show_message(const char *text)
 static struct {
     const ha_action_t *action; /* NULL: toggle the entity. */
     char *entity;
+    void (*confirmed)(void); /* If set, this runs instead of the action. */
     bool expired; /* The view with the action is gone. */
 } s_question;
 
@@ -290,15 +307,17 @@ static void run_now(const ha_action_t *action, const char *entity)
 
 static void on_answer(lv_event_t *event)
 {
-    if (is_hold(event)) {
+    if (ui_is_hold(event)) {
         return;
     }
     bool accepted = lv_event_get_user_data(event) != NULL;
-    pop_page();
+    ui_pop_page();
     if (!accepted) {
         return;
     }
-    if (s_question.expired || (s_question.action && ui_view_is_outdated())) {
+    if (s_question.confirmed) {
+        s_question.confirmed();
+    } else if (s_question.expired || (s_question.action && ui_view_is_outdated())) {
         ui_show_message("The dashboard changed, please try again");
     } else {
         run_now(s_question.action, s_question.entity);
@@ -307,21 +326,28 @@ static void on_answer(lv_event_t *event)
 
 static void ask(const char *text, const ha_action_t *action, const char *entity)
 {
-    lv_obj_t *page = push_page();
+    lv_obj_t *page = ui_push_page(NULL);
     if (!page) {
         return;
     }
     free(s_question.entity);
     s_question.entity = entity ? strdup(entity) : NULL;
     s_question.action = action;
+    s_question.confirmed = NULL;
     s_question.expired = false;
     lv_obj_t *label = ui_label(page, &font_text_14, COLOR_TEXT);
     lv_obj_set_width(label, FULL_WIDTH);
     lv_obj_set_style_pad_ver(label, 16, 0);
     lv_label_set_text(label, text);
     /* The safe answer comes first and gets the focus. */
-    set_focus(add_page_row(page, "close", "Cancel", on_answer, NULL));
-    add_page_row(page, "check", "Confirm", on_answer, &s_question);
+    ui_set_focus(ui_add_row(page, "close", "Cancel", on_answer, NULL));
+    ui_add_row(page, "check", "Confirm", on_answer, &s_question);
+}
+
+void ui_ask(const char *text, void (*confirmed)(void))
+{
+    ask(text, NULL, NULL);
+    s_question.confirmed = confirmed;
 }
 
 void ui_run_toggle(const char *entity_id, const char *name)
@@ -389,7 +415,7 @@ void ui_run_action(const ha_action_t *action, const char *entity_id, const char 
 
 static void on_details_toggle(lv_event_t *event)
 {
-    if (!is_hold(event)) {
+    if (!ui_is_hold(event)) {
         ui_run_toggle(s_details.entity, s_details.name);
     }
 }
@@ -411,8 +437,8 @@ static void update_details(void)
 
 static void on_back(lv_event_t *event)
 {
-    if (!is_hold(event)) {
-        pop_page();
+    if (!ui_is_hold(event)) {
+        ui_pop_page();
     }
 }
 
@@ -423,7 +449,7 @@ void ui_show_details(const char *entity_id, const char *name)
     }
     char *copy = strdup(entity_id);
     const ha_entity_t *entity = ha_entities_find(&s_client->entities, entity_id);
-    lv_obj_t *page = push_page();
+    lv_obj_t *page = ui_push_page(NULL);
     if (!page || !copy) {
         free(copy);
         return;
@@ -434,7 +460,7 @@ void ui_show_details(const char *entity_id, const char *name)
     free(s_details.name);
     s_details.name = (char *)name;
     s_details.page = page;
-    add_page_heading(page, name ? name : copy);
+    ui_add_heading(page, name ? name : copy);
     lv_obj_t *box = ui_box(page);
     lv_obj_set_size(box, FULL_WIDTH, 44);
     s_details.icon = ui_label(box, &font_icon_24, COLOR_DIM);
@@ -443,10 +469,10 @@ void ui_show_details(const char *entity_id, const char *name)
     lv_obj_align(s_details.value, LV_ALIGN_LEFT_MID, 44, 0);
     lv_obj_t *first = NULL;
     if (ha_can_toggle(copy)) {
-        first = add_page_row(page, "power", "Toggle", on_details_toggle, NULL);
+        first = ui_add_row(page, "power", "Toggle", on_details_toggle, NULL);
     }
-    lv_obj_t *back = add_page_row(page, "arrow-left", "Back", on_back, NULL);
-    set_focus(first ? first : back);
+    lv_obj_t *back = ui_add_row(page, "arrow-left", "Back", on_back, NULL);
+    ui_set_focus(first ? first : back);
     lv_obj_t *id = ui_label(page, &font_text_12, COLOR_DIM);
     lv_obj_set_width(id, FULL_WIDTH);
     lv_label_set_text(id, copy);
@@ -457,8 +483,8 @@ void ui_show_details(const char *entity_id, const char *name)
 
 static void on_menu_view(lv_event_t *event)
 {
-    if (!is_hold(event)) {
-        pop_all_pages();
+    if (!ui_is_hold(event)) {
+        ui_pop_all_pages();
         ha_client_select_view(s_client, (size_t)(uintptr_t)lv_event_get_user_data(event));
     }
 }
@@ -466,9 +492,17 @@ static void on_menu_view(lv_event_t *event)
 static void on_menu_dashboard(lv_event_t *event)
 {
     size_t index = (size_t)(uintptr_t)lv_event_get_user_data(event);
-    if (!is_hold(event) && index < s_client->dashboard_count) {
-        pop_all_pages();
+    if (!ui_is_hold(event) && index < s_client->dashboard_count) {
+        ui_pop_all_pages();
         ha_client_select_dashboard(s_client, s_client->dashboards[index].url_path);
+    }
+}
+
+static void on_menu_settings(lv_event_t *event)
+{
+    if (!ui_is_hold(event)) {
+        ui_pop_page();
+        ui_setup_open_settings();
     }
 }
 
@@ -482,36 +516,38 @@ static void open_menu(void)
     if (s_top > 0) {
         return;
     }
-    lv_obj_t *page = push_page();
+    lv_obj_t *page = ui_push_page(NULL);
     lv_obj_t *current = NULL;
     if (s_client->dashboard.count > 0) {
-        add_page_heading(page, s_client->area_view ? "Areas" : "Views");
+        ui_add_heading(page, s_client->area_view ? "Areas" : "Views");
     }
     for (size_t i = 0; i < s_client->dashboard.count; i++) {
         bool shown = i == s_client->view_index;
-        lv_obj_t *row = add_page_row(page, shown ? "check" : "chevron-right",
+        lv_obj_t *row = ui_add_row(page, shown ? "check" : "chevron-right",
                                      s_client->dashboard.views[i].title, on_menu_view,
                                      (void *)(uintptr_t)i);
         current = shown ? row : current;
     }
-    add_page_heading(page, "Dashboards");
+    ui_add_heading(page, "Dashboards");
     for (size_t i = 0; i < s_client->dashboard_count; i++) {
         const ha_dashboard_info_t *info = &s_client->dashboards[i];
         bool shown = same_path(info->url_path, s_client->url_path);
-        lv_obj_t *row = add_page_row(page, shown ? "check" : "chevron-right", info->title,
+        lv_obj_t *row = ui_add_row(page, shown ? "check" : "chevron-right", info->title,
                                      on_menu_dashboard, (void *)(uintptr_t)i);
         current = current ? current : shown ? row : NULL;
     }
-    set_focus(current);
+    ui_add_heading(page, "Device");
+    ui_add_row(page, "cog", "Settings", on_menu_settings, NULL);
+    ui_set_focus(current);
 }
 
 static void on_title(lv_event_t *event)
 {
-    if (is_hold(event)) {
+    if (ui_is_hold(event)) {
         return;
     }
     if (s_top > 0) {
-        pop_page();
+        ui_pop_page();
     } else {
         open_menu();
     }
@@ -584,10 +620,14 @@ void ui_set_status(const ui_status_t *status)
 static const char *notice_text(void)
 {
     const ha_view_t *view = ha_client_view(s_client);
+    if (!ui_setup_is_done()) {
+        return "This device is not set up yet.\n\n"
+               "Open the menu and choose Settings.";
+    }
     switch (s_client->state) {
     case HA_BAD_TOKEN:
         return "Home Assistant rejected the access token.\n\n"
-               "Create a new token and set up the device again.";
+               "Create a new token and enter it under Settings.";
     case HA_OFFLINE:
     case HA_CONNECTING:
     case HA_AUTHENTICATING:
@@ -608,8 +648,16 @@ static void update_frame(void)
     const ha_view_t *view = ha_client_view(s_client);
     lv_label_set_text(s_title, view ? view->title : "Home Assistant");
     bool online = s_client->state == HA_ONLINE;
-    lv_label_set_text(s_link, ui_icon(online ? "home-assistant" : "lan-disconnect"));
-    lv_obj_set_style_text_color(s_link, online ? COLOR_GOOD : COLOR_ERROR, 0);
+    /* A connection without TLS must be visible at any time. */
+    bool safe = ui_setup_is_encrypted();
+    lv_label_set_text(s_link, ui_icon(!online ? "lan-disconnect"
+                                      : safe  ? "home-assistant"
+                                              : "lock-open"));
+    lv_obj_set_style_text_color(s_link,
+                                !online ? COLOR_ERROR
+                                : safe  ? COLOR_GOOD
+                                        : COLOR_WARNING,
+                                0);
     /* Old values stay readable, but must not look current. */
     lv_obj_set_hidden(s_veil, !s_client->stale || !view);
     const char *notice = notice_text();
@@ -643,6 +691,7 @@ static void refresh(lv_timer_t *timer)
         update_details();
     }
     if (changes) {
+        ui_setup_update();
         update_frame();
     }
     if (changes & HA_CHANGED_MESSAGE) {
@@ -675,7 +724,7 @@ void ui_key(ui_key_t key)
         }
         break;
     case UI_KEY_BACK:
-        pop_page();
+        ui_pop_page();
         break;
     case UI_KEY_MENU:
         open_menu();
@@ -689,7 +738,28 @@ void ui_key(ui_key_t key)
     }
 }
 
-void ui_create(ha_client_t *client)
+void ui_character(char character)
+{
+    static const struct {
+        char character;
+        ui_key_t key;
+    } keys[] = {
+        {'\r', UI_KEY_ENTER}, {'\n', UI_KEY_ENTER},     {'\b', UI_KEY_BACK},
+        {'m', UI_KEY_MENU},   {'n', UI_KEY_NEXT_VIEW}, {'p', UI_KEY_PREVIOUS_VIEW},
+        {'h', UI_KEY_HOLD},
+    };
+    if (ui_setup_character(character)) {
+        return;
+    }
+    for (size_t i = 0; i < sizeof(keys) / sizeof(keys[0]); i++) {
+        if (keys[i].character == character) {
+            ui_key(keys[i].key);
+        }
+    }
+}
+
+void ui_create(ha_client_t *client, const ui_platform_t *platform,
+               const config_t *config)
 {
     s_client = client;
     lv_obj_t *screen = lv_screen_active();
@@ -718,6 +788,7 @@ void ui_create(ha_client_t *client)
     s_toast_timer = lv_timer_create(hide_toast, TOAST_MS, NULL);
     lv_timer_pause(s_toast_timer);
     ui_set_status(&(ui_status_t){.battery_percent = -1});
+    ui_setup_create(client, platform, config);
     update_frame();
     lv_timer_create(refresh, REFRESH_MS, NULL);
 }

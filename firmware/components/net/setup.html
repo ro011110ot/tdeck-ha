@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TDeck-HA setup</title>
+<style>
+  body { font: 16px/1.4 system-ui, sans-serif; margin: 0 auto; padding: 16px;
+         max-width: 32rem; background: #0e1116; color: #e8edf2; }
+  h1 { font-size: 1.3rem; }
+  fieldset { border: 1px solid #2c3745; border-radius: 8px; margin: 0 0 16px; }
+  label { display: block; margin: 10px 0; }
+  input, textarea { box-sizing: border-box; width: 100%; padding: 10px; font: inherit;
+         border: 1px solid #9aa8b6; border-radius: 6px; background: #1d242e;
+         color: inherit; }
+  input[type=checkbox] { width: auto; margin-right: 8px; }
+  button { width: 100%; padding: 12px; font: inherit; border: 0; border-radius: 8px;
+         background: #4da3ff; color: #0e1116; }
+  small { color: #9aa8b6; }
+  #result { min-height: 1.4em; margin: 12px 0; }
+  .error { color: #ff6b6b; } .good { color: #4cc38a; } .warning { color: #ffb020; }
+</style>
+</head>
+<body>
+<h1>TDeck-HA setup</h1>
+<form id="form">
+  <fieldset><legend>Wi-Fi</legend>
+    <label>Network <input name="wifi.ssid" list="networks" required maxlength="32"
+      autocomplete="off"></label>
+    <datalist id="networks"></datalist>
+    <label>Password <input name="wifi.password" type="password" maxlength="64"
+      autocomplete="off"></label>
+    <label><input id="open" type="checkbox">Open network without a password</label>
+  </fieldset>
+  <fieldset><legend>Home Assistant</legend>
+    <label>Address <input name="home_assistant.url" type="url" required maxlength="159"
+      placeholder="https://homeassistant.example:8123"></label>
+    <p id="insecure" class="warning" hidden>http:// is not encrypted. Others in the
+      network can read the token.</p>
+    <label>Access token <textarea name="home_assistant.token" rows="4" maxlength="511"
+      spellcheck="false" autocomplete="off"></textarea></label>
+    <small>Profile, Security, Long-lived access tokens. Best use a normal user without
+      admin rights.</small>
+    <label>Own CA certificate, optional <textarea name="home_assistant.ca_cert" rows="2"
+      maxlength="3071" spellcheck="false" placeholder="PEM"></textarea></label>
+  </fieldset>
+  <fieldset><legend>Device</legend>
+    <label>PIN, 4 to 8 digits, optional <input name="device.pin" inputmode="numeric"
+      pattern="[0-9]{4,8}" autocomplete="off"></label>
+    <label><input name="maintenance.enabled" type="checkbox">Show the maintenance area
+      </label>
+  </fieldset>
+  <div id="result" role="status"></div>
+  <button>Save and test</button>
+</form>
+<script>
+  const form = document.getElementById("form");
+  const result = document.getElementById("result");
+  const url = form.elements["home_assistant.url"];
+  const show = (text, kind) => { result.textContent = text; result.className = kind; };
+  const checkUrl = () => {
+    document.getElementById("insecure").hidden = !url.value.startsWith("http://");
+  };
+  url.addEventListener("input", checkUrl);
+
+  async function load() {
+    const state = await (await fetch("/state")).json();
+    for (const name of state.networks) {
+      const option = document.createElement("option");
+      option.value = name;
+      document.getElementById("networks").append(option);
+    }
+    for (const field of form.elements) {
+      const [section, key] = field.name.split(".");
+      const value = state.settings[section]?.[key];
+      if (value === undefined) continue;
+      if (field.type === "checkbox") field.checked = value;
+      else field.value = value;
+    }
+    if (state.has_token) {
+      for (const name of ["wifi.password", "home_assistant.token", "device.pin"]) {
+        form.elements[name].placeholder = "Unchanged if empty";
+      }
+    }
+    checkUrl();
+  }
+
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const settings = {};
+    for (const field of form.elements) {
+      if (!field.name) continue;
+      const [section, key] = field.name.split(".");
+      const value = field.type === "checkbox" ? field.checked : field.value.trim();
+      const secret = ["wifi.password", "home_assistant.token", "device.pin"]
+        .includes(field.name);
+      if (secret && value === "") continue;
+      (settings[section] ??= {})[key] = value;
+    }
+    if (document.getElementById("open").checked) settings.wifi.password = "";
+    show("Sending...", "");
+    try {
+      const answer = await fetch("/settings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(settings),
+      });
+      show(await answer.text(), answer.ok ? "good" : "error");
+    } catch {
+      show("The T-Deck does not answer. Are you still in its Wi-Fi?", "error");
+    }
+  });
+  load().catch(() => show("The current settings could not be loaded.", "error"));
+</script>
+</body>
+</html>

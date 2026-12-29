@@ -20,7 +20,7 @@ file(GLOB_RECURSE LVGL_SOURCES ${LVGL}/src/*.c)
 add_library(lvgl STATIC ${LVGL_SOURCES})
 target_include_directories(lvgl SYSTEM PUBLIC ${LVGL} ${LVGL}/include)
 # Keep the colour format and fonts in step with firmware/sdkconfig.defaults.
-target_compile_definitions(lvgl PUBLIC LV_CONF_SKIP LV_USE_SDL=1
+target_compile_definitions(lvgl PUBLIC LV_CONF_SKIP LV_USE_SDL=1 LV_USE_QRCODE=1
                            LV_COLOR_FORMAT_DEFAULT=LV_COLOR_FORMAT_RGB565
                            LV_FONT_MONTSERRAT_12=1 LV_FONT_MONTSERRAT_14=1
                            LV_MEM_SIZE=1048576)
@@ -40,21 +40,23 @@ add_library(ha STATIC ${HA_SOURCES})
 target_include_directories(ha PUBLIC ${COMPONENTS}/ha/include)
 target_link_libraries(ha PUBLIC cjson m PRIVATE checked)
 
+# Settings.
+add_library(config STATIC ${COMPONENTS}/config/config.c)
+target_include_directories(config PUBLIC ${COMPONENTS}/config/include)
+target_link_libraries(config PRIVATE cjson m checked)
+
+add_executable(test_config tests/test_config.c)
+target_link_libraries(test_config PRIVATE config checked)
+
 file(GLOB FONT_SOURCES ${COMPONENTS}/ui/fonts/*.c)
 file(GLOB UI_SOURCES ${COMPONENTS}/ui/*.c)
 add_library(ui STATIC ${UI_SOURCES} ${FONT_SOURCES})
 target_include_directories(ui PUBLIC ${COMPONENTS}/ui/include
                            PRIVATE ${COMPONENTS}/ui/fonts)
-target_link_libraries(ui PUBLIC ha lvgl PRIVATE checked)
+target_link_libraries(ui PUBLIC ha config lvgl PRIVATE checked)
 
-add_executable(tdeck_sim main.c transport.c)
+add_executable(tdeck_sim main.c platform.c transport.c)
 target_link_libraries(tdeck_sim PRIVATE ui checked CURL::libcurl)
 
 add_executable(test_ha tests/test_ha.c)
 target_link_libraries(test_ha PRIVATE ha checked)
-
-add_executable(bringup_shot bringup_shot.c fake_board.c
-               ${FIRMWARE}/main/bringup_screen.c)
-target_include_directories(bringup_shot PRIVATE ${FIRMWARE}/main
-                           ${COMPONENTS}/board/include)
-target_link_libraries(bringup_shot PRIVATE lvgl checked)

@@ -3,12 +3,18 @@
 ## Code
 
 `firmware/components/ui`: `ui.c` (status bar, pages, focus, dialogs), `ui_view.c` (items of
-a dashboard view), `ui_format.c` (states to text, icon and colour). It knows only LVGL and
-the `ha` component.
+a dashboard view), `ui_setup.c` (setup assistant, settings, text input), `ui_format.c`
+(states to text, icon and colour). It knows only LVGL, `ha` and `config`.
+
+- `ui_platform_t` is what the screens want from the device. Its functions run with the UI
+  lock and must return at once; answers come back through `ui_networks_found()` and so on.
+  `firmware/main/main.c` and `sim/platform.c` implement it.
+- Setup edits a draft. It is saved only after a successful connection and the choice of a
+  dashboard; closing the setup restores the connection with the saved settings.
 
 - `ui_client_changed()` only sets flags; a 30 ms timer does the work. Until then the items
   of the old view may be freed: callbacks check `ui_view_is_outdated()` first.
-- Pages are a stack. Delete them with `pop_page()`, which is safe inside their own events.
+- Pages are a stack. Delete them with `ui_pop_page()`, which is safe inside their own events.
 - Labels with `LV_LABEL_LONG_MODE_DOTS` return the **shortened** text from
   `lv_label_get_text()`. Never read a name back from a label.
 
@@ -25,6 +31,7 @@ the `ha` component.
   the same events: `LV_EVENT_SHORT_CLICKED` and `LV_EVENT_LONG_PRESSED`.
 - Trackball and keyboard call `ui_key()`. The focus moves to the closest target in the
   wanted direction, so there are no LVGL groups.
+- Keyboard characters go to `ui_character()`: text input first, then shortcuts.
 - Default for a tap: toggle for light, switch, input_boolean, fan and humidifier, details
   for everything else. Locks always ask first.
 
@@ -46,6 +53,6 @@ cd tools/mock_ha && uv run pytest -n 3     # screenshots in sim/build/shots
 ```
 
 Always look at the screenshots. For a window, start `uv run mock_ha.py` in
-`tools/mock_ha`, then `sim/build/tdeck_sim ws://127.0.0.1:8123/api/websocket`. Keys:
+`tools/mock_ha`, then `sim/build/tdeck_sim http://127.0.0.1:8123` or `tdeck_sim setup`. Keys:
 arrows, enter, backspace, `m` menu, `h` hold, `n`/`p` view. The window mode is built, but
 was not tried yet.

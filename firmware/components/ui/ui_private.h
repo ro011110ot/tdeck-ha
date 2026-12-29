@@ -34,13 +34,38 @@ lv_obj_t *ui_label(lv_obj_t *parent, const lv_font_t *font, lv_color_t color);
 lv_obj_t *ui_target(lv_obj_t *parent, int32_t width, int32_t height,
                     lv_event_cb_t callback, void *user_data);
 
+/* Pages lie on top of each other. on_close may be NULL. Returns NULL if there are too many
+ * pages. */
+lv_obj_t *ui_push_page(void (*on_close)(void));
+void ui_pop_page(void);
+void ui_pop_all_pages(void);
+lv_obj_t *ui_top_page(void);
+void ui_set_focus(lv_obj_t *target);
+lv_obj_t *ui_add_heading(lv_obj_t *page, const char *text);
+lv_obj_t *ui_add_text(lv_obj_t *page, const char *text, lv_color_t color);
+lv_obj_t *ui_add_row(lv_obj_t *page, const char *icon, const char *text,
+                     lv_event_cb_t callback, void *user_data);
+bool ui_is_hold(lv_event_t *event);
+/* The callback runs only if the user confirms. */
+void ui_ask(const char *text, void (*confirmed)(void));
+
 void ui_show_details(const char *entity_id, const char *name);
-void ui_show_message(const char *text);
 /* Asks first if the action wants that. entity_id may be NULL. */
 void ui_run_action(const ha_action_t *action, const char *entity_id, const char *name);
 void ui_run_toggle(const char *entity_id, const char *name);
 /* True while the shown items may already be freed. */
 bool ui_view_is_outdated(void);
+
+/* ui_setup.c */
+void ui_setup_create(ha_client_t *client, const ui_platform_t *platform,
+                     const config_t *config);
+void ui_setup_open_settings(void);
+/* Call after the state of the client or the connection changed. */
+void ui_setup_update(void);
+/* Returns true if a text is being edited and took the key. */
+bool ui_setup_character(char character);
+bool ui_setup_is_done(void);
+bool ui_setup_is_encrypted(void);
 
 /* ui_view.c */
 void ui_view_build(lv_obj_t *page, const ha_client_t *client);

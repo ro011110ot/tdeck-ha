@@ -4,6 +4,7 @@ Build the simulator first, see README.md.
 """
 
 import asyncio
+import json
 from collections.abc import Awaitable, Callable
 from pathlib import Path
 
@@ -24,18 +25,34 @@ def simulate(
     *commands: str,
     token: str = "mock-token",
     scenario: Scenario | None = None,
-) -> None:
-    """Run the simulator with commands, and the scenario at the same time."""
+    setup: bool = False,
+    card: Path | None = None,
+) -> str:
+    """Run the simulator with commands, and the scenario at the same time.
 
-    async def run() -> None:
+    With setup the device starts without settings. "{url}" in a command or in the file of
+    the SD card (card) becomes the address of the mock. Returns the output.
+    """
+
+    async def run() -> str:
         await mock.start()
-        url = f"ws://127.0.0.1:{mock.port}/api/websocket"
-        arguments = [url, *([dashboard] if dashboard else []), "--", *commands]
+        url = f"http://127.0.0.1:{mock.port}"
+        arguments = [
+            "setup" if setup else url,
+            *([dashboard] if dashboard else []),
+            "--",
+            *(command.replace("{url}", url) for command in commands),
+        ]
+        environment = {"SIM_TOKEN": token, "SIM_SERVER": url}
+        if card:
+            card.write_text(card.read_text().replace("{url}", url))
+            environment["SIM_FILE"] = str(card)
         process = await asyncio.create_subprocess_exec(
             SIMULATOR,
             *arguments,
             cwd=SHOTS,
-            env={"SIM_TOKEN": token},
+            env=environment,
+            stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
         )
         try:
@@ -48,9 +65,10 @@ def simulate(
                 process.kill()
             await mock.stop()
         assert process.returncode == 0, output.result()[1].decode()
+        return output.result()[0].decode()
 
     SHOTS.mkdir(parents=True, exist_ok=True)
-    asyncio.run(run())
+    output = asyncio.run(run())
     names = [c.removeprefix("shot ") for c in commands if c.startswith("shot ")]
     for shot in (SHOTS / name for name in names):
         image = Image.open(shot)
@@ -58,6 +76,7 @@ def simulate(
             shot.with_suffix(".png")
         )
         shot.unlink()
+    return output
 
 
 def services(mock: MockHomeAssistant) -> list[str]:
@@ -270,3 +289,231 @@ def test_swipe_changes_the_view(direction: str, expected: str) -> None:
         f"swipe {direction}",
         f"see {expected}",
     )
+
+
+def settings_file(path: Path, **home_assistant: str) -> Path:
+    """Write a settings file as on the SD card."""
+    settings = {
+        "wifi": {"ssid": "Zuhause", "password": "secret-wifi"},
+        "home_assistant": {"url": "{url}", "token": "mock-token"} | home_assistant,
+    }
+    path.write_text(json.dumps(settings))
+    return path
+
+
+def test_setup_on_the_device() -> None:
+    output = simulate(
+        MockHomeAssistant(),
+        None,
+        "see With a phone",
+        "shot setup_start.ppm",
+        "key down",
+        "key enter",
+        "see Zuhause",
+        "shot setup_wifi.ppm",
+        "key enter",
+        "see Password for Zuhause",
+        "type short",
+        "key enter",
+        "type \r",
+        "see at least 8 characters",
+        "type -password",
+        "shot setup_password.ppm",
+        "type \r",
+        "see Found in your network",
+        "shot setup_server.ppm",
+        "key down",
+        "key enter",
+        "see Access token",
+        "type mock-token",
+        "type \r",
+        "see Choose the dashboard",
+        "shot setup_dashboards.ppm",
+        "key enter",
+        "gone Choose the dashboard",
+        "see Wohnzimmer",
+        setup=True,
+    )
+    assert "saved ssid=Zuhause url=http://127.0.0.1" in output
+
+
+def test_setup_with_a_typed_address() -> None:
+    simulate(
+        MockHomeAssistant(),
+        None,
+        "see On this device",
+        "key down",
+        "key enter",
+        "see Gäste-WLAN",
+        "key down",
+        "key enter",
+        "see Enter the address",
+        "key enter",
+        "see https://|",
+        *["type \b"] * len("https://"),
+        "type ftp://x",
+        "type \r",
+        "see Must look like",
+        *["type \b"] * len("ftp://x"),
+        "type {url}",
+        "type \r",
+        "see Access token",
+        "type wrong",
+        "type \r",
+        "see token rejected",
+        "shot setup_bad_token.ppm",
+        "key back",
+        "see Enter the address",
+        setup=True,
+    )
+
+
+def test_setup_reports_wifi_errors() -> None:
+    simulate(
+        MockHomeAssistant(),
+        None,
+        "see On this device",
+        "key down",
+        "key enter",
+        "see Zuhause",
+        "key enter",
+        "see Password for",
+        "type wrongpass",
+        "type \r",
+        "see login failed",
+        "key back",
+        "see Zuhause",
+        "key down",
+        "key down",
+        "key enter",
+        "type password",
+        "type \r",
+        "see network not found",
+        setup=True,
+    )
+
+
+def test_setup_from_the_card(tmp_path: Path) -> None:
+    card = settings_file(tmp_path / "config.json", dashboard="dashboard-week")
+    simulate(
+        MockHomeAssistant(),
+        None,
+        "see File on the SD card",
+        "key down",
+        "key down",
+        "key enter",
+        "see Choose the dashboard",
+        "key enter",
+        "see Remove password, token and PIN",
+        "shot setup_clean.ppm",
+        "key down",
+        "key enter",
+        "see 06:30",
+        setup=True,
+        card=card,
+    )
+    text = card.read_text()
+    assert "Zuhause" in text
+    assert "secret-wifi" not in text
+    assert "mock-token" not in text
+
+
+def test_setup_from_the_card_names_the_wrong_field(tmp_path: Path) -> None:
+    card = settings_file(tmp_path / "config.json", url="homeassistant.local")
+    simulate(
+        MockHomeAssistant(),
+        None,
+        "see File on the SD card",
+        "key down",
+        "key down",
+        "key enter",
+        "see home_assistant.url: must look like",
+        "shot setup_error.ppm",
+        setup=True,
+        card=card,
+    )
+
+
+def test_setup_with_the_web_page(tmp_path: Path) -> None:
+    sent = settings_file(tmp_path / "sent.json")
+    output = simulate(
+        MockHomeAssistant(),
+        None,
+        "see With a phone",
+        "key enter",
+        "see TDeck-HA-1A2B",
+        "shot setup_portal.ppm",
+        f"submit {sent}",
+        "see Choose the dashboard",
+        "key enter",
+        "see Wohnzimmer",
+        "gone Remove password",
+        setup=True,
+        card=sent,
+    )
+    assert "portal stopped" in output
+
+
+def test_changed_file_is_offered(tmp_path: Path) -> None:
+    card = settings_file(tmp_path / "config.json")
+    simulate(
+        MockHomeAssistant(),
+        "dashboard-week",
+        "see 06:30",
+        "offer",
+        "see was changed",
+        "key down",
+        "key enter",
+        "see Choose the dashboard",
+        card=card,
+    )
+
+
+def test_cancelled_setup_keeps_the_old_connection() -> None:
+    simulate(
+        MockHomeAssistant(),
+        "dashboard-week",
+        "see 06:30",
+        "key menu",
+        "see Settings",
+        *["key up"] * 12,
+        *["key down"] * 12,
+        "key enter",
+        "see Reset all settings",
+        "shot settings.ppm",
+        "key enter",
+        "see On this device",
+        "key down",
+        "key enter",
+        "see Zuhause",
+        "key enter",
+        "type wrongpass",
+        "type \r",
+        "see login failed",
+        *["key back"] * 5,
+        "gone On this device",
+        "see 06:30",
+        "touch 100 102",
+        "wait 200",
+    )
+
+
+def test_display_settings_are_saved() -> None:
+    output = simulate(
+        MockHomeAssistant(),
+        "dashboard-week",
+        "see 06:30",
+        "key menu",
+        *["key down"] * 12,
+        "key enter",
+        "see Brightness: 12 of 16",
+        "key down",
+        "key enter",
+        "see Brightness: 16 of 16",
+        "key down",
+        "key enter",
+        "see Display off after 120 s",
+        "key down",
+        "key enter",
+    )
+    assert "dashboard=dashboard-week brightness=16 timeout=120" in output

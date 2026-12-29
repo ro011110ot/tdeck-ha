@@ -360,7 +360,7 @@ void ha_client_init(ha_client_t *client, const ha_client_config_t *config,
                     const char *token)
 {
     *client = (ha_client_t){.config = *config, .token = ha_strdup(token),
-                            .backoff_ms = BACKOFF_MIN_MS};
+                            .enabled = true, .backoff_ms = BACKOFF_MIN_MS};
 }
 
 void ha_client_free(ha_client_t *client)
@@ -449,12 +449,40 @@ static void hang_up(ha_client_t *client)
     disconnected(client);
 }
 
+void ha_client_set_enabled(ha_client_t *client, bool enabled)
+{
+    if (client->enabled == enabled && client->state != HA_BAD_TOKEN) {
+        return;
+    }
+    client->enabled = enabled;
+    if (client->state == HA_BAD_TOKEN) {
+        client->state = HA_OFFLINE;
+        changed(client, HA_CHANGED_STATE);
+    } else if (client->state != HA_OFFLINE) {
+        hang_up(client);
+    }
+    client->backoff_ms = BACKOFF_MIN_MS;
+    client->deadline_ms = 0;
+}
+
+void ha_client_set_token(ha_client_t *client, const char *token)
+{
+    char *copy = ha_strdup(token);
+    free(client->token);
+    client->token = copy;
+    /* Belongs to the old server or user. */
+    clear_dashboard_list(client);
+}
+
 void ha_client_tick(ha_client_t *client, uint32_t now_ms)
 {
     lock(client);
     client->now_ms = now_ms;
     switch (client->state) {
     case HA_OFFLINE:
+        if (!client->enabled) {
+            break;
+        }
         if (client->deadline_ms == 0 || reached(now_ms, client->deadline_ms)) {
             client->state = HA_CONNECTING;
             client->deadline_ms = now_ms + HANDSHAKE_TIMEOUT_MS;

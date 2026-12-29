@@ -13,14 +13,27 @@ Source: local documentation in `$IDF_PATH/docs/en` and the spikes in this reposi
 
 - Octal PSRAM: `CONFIG_SPIRAM=y`, `CONFIG_SPIRAM_MODE_OCT=y`, `CONFIG_SPIRAM_SPEED_80M=y`.
 - `malloc()` may use PSRAM. Allocations up to `CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL`
-  (16384) prefer internal RAM.
+  (4096 here) prefer internal RAM. LVGL objects and cJSON are sent to PSRAM explicitly:
+  `lv_malloc_core()` in `board/display.c` and the cJSON hooks in `main.c`.
 - Large JSON: `heap_caps_malloc(size, MALLOC_CAP_SPIRAM)` with an explicit limit.
 - Draw buffers: internal, `MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL`.
 
-## Tasks (project plan, not yet measured)
+- A `config_t` has about 4 KB: never put it on the stack of a task.
 
-Wi-Fi and networking on core 0, the LVGL task pinned to core 1. Network code hands data to
-the UI through a queue and never calls LVGL.
+## Tasks (built, not yet measured on the device)
+
+| Task | Core | Work |
+| --- | --- | --- |
+| LVGL port | 1 | Screens, keyboard, trackball, touch |
+| `network` | 0 | Wi-Fi, scan, mDNS, setup page, opens, closes and writes the WebSocket |
+| `websocket_task` | 0 | Reads messages, calls the client |
+| main | 0 | SD card, NVS, battery, clock, memory log |
+
+- `board_ui_lock()` protects the UI and the client. Never hold it while calling
+  `link_stop()` or `portal_stop()`: they wait for tasks that may need the lock.
+- UI callbacks only set requests and wake the task that does the work.
+- `esp_websocket_client_stop()` must not run in the task of the WebSocket client, so the
+  client's `close()` only sets a flag.
 
 ## Known errors
 

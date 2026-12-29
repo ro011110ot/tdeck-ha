@@ -1,11 +1,13 @@
 /* The user interface on the PC, connected to a Home Assistant WebSocket API.
  *
- * tdeck_sim URL [DASHBOARD]              opens a window
- * tdeck_sim URL [DASHBOARD] -- COMMAND.. runs commands without a window:
- *   wait MS | key NAME | touch X Y | hold X Y | swipe left|right
+ * tdeck_sim URL|setup [DASHBOARD]              opens a window
+ * tdeck_sim URL|setup [DASHBOARD] -- COMMAND.. runs commands without a window:
+ *   wait MS | key NAME | type TEXT | touch X Y | hold X Y | swipe left|right
+ *   submit FILE (settings from the setup web page) | offer (changed file on the card)
  *   see TEXT | gone TEXT (wait up to 5 s) | shot FILE.ppm
  *
- * The access token comes from SIM_TOKEN. Use the mock server, not a real instance. */
+ * URL is the base address, for example http://127.0.0.1:8123. "setup" starts without
+ * settings. The access token comes from SIM_TOKEN, the file of the SD card from SIM_FILE. Use the mock server, not a real instance. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -13,6 +15,7 @@
 #include <unistd.h>
 
 #include "lvgl.h"
+#include "platform.h"
 #include "transport.h"
 #include "ui.h"
 
@@ -64,6 +67,7 @@ static void read_touch(lv_indev_t *indev, lv_indev_data_t *data)
 static void step(void)
 {
     transport_poll(&s_client);
+    platform_poll();
     ha_client_tick(&s_client, now_ms());
     lv_timer_handler();
     usleep(2000);
@@ -171,6 +175,15 @@ static bool execute(const char *command)
         run((uint32_t)x);
     } else if (sscanf(command, "key %127s", text) == 1) {
         return press_key(text);
+    } else if (strncmp(command, "type ", 5) == 0) {
+        for (const char *c = command + 5; *c; c++) {
+            ui_character(*c);
+            run(5);
+        }
+    } else if (strncmp(command, "submit ", 7) == 0) {
+        platform_submit(command + 7);
+    } else if (strcmp(command, "offer") == 0) {
+        ui_offer_import();
     } else if (sscanf(command, "touch %d %d", &x, &y) == 2) {
         touch(x, y, 80);
     } else if (sscanf(command, "hold %d %d", &x, &y) == 2) {
@@ -192,20 +205,28 @@ static bool execute(const char *command)
 
 static void on_window_key(lv_event_t *event)
 {
-    static const struct {
-        uint32_t lv_key;
-        ui_key_t key;
-    } keys[] = {
-        {LV_KEY_UP, UI_KEY_UP},       {LV_KEY_DOWN, UI_KEY_DOWN},
-        {LV_KEY_LEFT, UI_KEY_LEFT},   {LV_KEY_RIGHT, UI_KEY_RIGHT},
-        {LV_KEY_ENTER, UI_KEY_ENTER}, {LV_KEY_BACKSPACE, UI_KEY_BACK},
-        {'m', UI_KEY_MENU},           {'h', UI_KEY_HOLD},
-        {'n', UI_KEY_NEXT_VIEW},      {'p', UI_KEY_PREVIOUS_VIEW},
-    };
-    for (size_t i = 0; i < sizeof(keys) / sizeof(keys[0]); i++) {
-        if (keys[i].lv_key == lv_event_get_key(event)) {
-            ui_key(keys[i].key);
+    uint32_t key = lv_event_get_key(event);
+    switch (key) {
+    case LV_KEY_UP:
+        ui_key(UI_KEY_UP);
+        break;
+    case LV_KEY_DOWN:
+        ui_key(UI_KEY_DOWN);
+        break;
+    case LV_KEY_LEFT:
+        ui_key(UI_KEY_LEFT);
+        break;
+    case LV_KEY_RIGHT:
+        ui_key(UI_KEY_RIGHT);
+        break;
+    case LV_KEY_BACKSPACE:
+        ui_character('\b');
+        break;
+    default:
+        if (key < 0x7F) {
+            ui_character((char)key);
         }
+        break;
     }
 }
 
@@ -243,7 +264,7 @@ int main(int argc, char **argv)
     }
     int positional = commands ? commands - 1 : argc;
     if (positional < 2 || positional > 3) {
-        fprintf(stderr, "usage: tdeck_sim URL [DASHBOARD] [-- COMMAND...]\n");
+        fprintf(stderr, "usage: tdeck_sim URL|setup [DASHBOARD] [-- COMMAND...]\n");
         return 2;
     }
     lv_init();
@@ -255,11 +276,19 @@ int main(int argc, char **argv)
     }
     ha_client_config_t config = {.lock = no_lock, .unlock = no_lock,
                                  .changed = on_changed};
-    transport_init(&config, argv[1]);
+    transport_init(&config);
     const char *token = getenv("SIM_TOKEN");
     ha_client_init(&s_client, &config, token ? token : "mock-token");
     ha_client_select_dashboard(&s_client, positional == 3 ? argv[2] : NULL);
-    ui_create(&s_client);
+    static config_t settings;
+    config_set_defaults(&settings);
+    if (strcmp(argv[1], "setup") != 0) {
+        strcpy(settings.wifi_ssid, "Simulated");
+        snprintf(settings.url, sizeof(settings.url), "%s", argv[1]);
+        snprintf(settings.token, sizeof(settings.token), "%s",
+                 token ? token : "mock-token");
+    }
+    platform_start(&s_client, &settings);
     ui_set_status(&(ui_status_t){.wifi_connected = true, .battery_percent = 80,
                                  .time = "12:34"});
     for (int i = commands; commands && i < argc; i++) {

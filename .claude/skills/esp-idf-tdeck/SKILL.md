@@ -8,7 +8,7 @@ description: ESP-IDF v6.1.1 work for the LilyGO T-Deck Plus. Use when building, 
 Verified 2026-12-28 with ESP-IDF v6.1.1, GCC esp-15.2.0_20251204 and esptool 5.7.0.
 Device tested 2026-12-28 by the user, installed through the Launcher: display colours and
 orientation, touch, backlight, keyboard, trackball directions, SD hot plug, battery voltage.
-Not confirmed yet: trackball click, memory figures. Update this after each hardware test.
+Not confirmed yet: trackball click, memory figures, Wi-Fi, TLS, setup page, NVS. Update this after each hardware test.
 
 ## Hard rules
 
@@ -36,7 +36,8 @@ Do not use it on a device that runs the Launcher. See
 [references/launcher.md](references/launcher.md).
 
 `firmware/components/board` holds all hardware access. Its `board.h` has no ESP-IDF
-types, so UI code also builds on the PC.
+types, so UI code also builds on the PC. `components/net` holds Wi-Fi, WebSocket, setup
+page and mDNS; `main/` connects everything (tasks, NVS, SD file, inputs).
 
 ## References
 
