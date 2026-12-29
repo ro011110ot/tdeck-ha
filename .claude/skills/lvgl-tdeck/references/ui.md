@@ -4,7 +4,9 @@
 
 `firmware/components/ui`: `ui.c` (status bar, pages, focus, dialogs), `ui_view.c` (items of
 a dashboard view), `ui_setup.c` (setup assistant, settings, text input), `ui_format.c`
-(states to text, icon and colour). It knows only LVGL, `ha` and `config`.
+(states to text, icon and colour), `ui_details.c` (page of an entity), `ui_chart.c`
+(graphs), `ui_layout.c` (`layout.json`), `ui_language.c` (texts), `ui_maintenance.c` (PIN,
+overview, actions, progress). It knows only LVGL, `ha` and `config`.
 
 - `ui_platform_t` is what the screens want from the device. Its functions run with the UI
   lock and must return at once; answers come back through `ui_networks_found()` and so on.
@@ -17,6 +19,9 @@ a dashboard view), `ui_setup.c` (setup assistant, settings, text input), `ui_for
 - Pages are a stack. Delete them with `ui_pop_page()`, which is safe inside their own events.
 - Labels with `LV_LABEL_LONG_MODE_DOTS` return the **shortened** text from
   `lv_label_get_text()`. Never read a name back from a label.
+
+- `ui_ask()` for every action with consequences; "Cancel" has the focus.
+- The simulator shortens the PIN delay and the automatic lock, see `sim/CMakeLists.txt`.
 
 ## Layout for 320x240
 

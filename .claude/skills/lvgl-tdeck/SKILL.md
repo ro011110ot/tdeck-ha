@@ -6,8 +6,8 @@ description: LVGL 9.6.1 user interface work for the 320x240 T-Deck Plus. Use whe
 # LVGL 9.6.1 on the T-Deck Plus
 
 Verified 2026-12-28 against `lvgl/lvgl` 9.6.1 and `espressif/esp_lvgl_port` 2.9.3
-sources. Setup, dashboards, control pages and graphs were device tested
-2026-12-29; languages and layout file in the simulator only.
+sources. Setup, dashboards, control pages, graphs, languages, the layout file and the
+maintenance pages were device tested 2026-12-29.
 
 ## Rules
 

@@ -12,12 +12,16 @@ Second test 2026-12-29: Wi-Fi, TLS with the certificate bundle, setup page, impo
 SD card, NVS, trackball click, display timeout, reconnect after Wi-Fi loss, live values and
 switching. Third test the same day: long press, control pages, graphs, scrolling. After 5
 minutes 159 KB internal RAM (lowest 124) and 7.5 MB PSRAM were free. The compile time in
-the boot log is not updated by incremental builds, compare the ELF hash. A run of 7.5 hours
+the boot log was not updated by incremental builds, compare the ELF hash. A run of 7.5 hours
 (version `d63c9ff`, 27,062 s) kept these values constant. Version
-`2962ef6` confirmed removing secrets from the file, German and English, and reconnecting after
-Wi-Fi loss. Not confirmed yet: mDNS search, setup by keyboard, layout file, a normal user's
-token, the maintenance area. Update this
-after each hardware test.
+`2962ef6` confirmed removing secrets from the file, German and English, and reconnecting
+after Wi-Fi loss. Version `7f42130` confirmed the layout file, the PIN with its delay and
+lock, the maintenance overview and the configuration check with an admin token; after 16
+minutes 158 KB internal RAM (lowest 124) and 7.5 MB PSRAM were free.
+
+Not confirmed on the device: mDNS search, setup by keyboard, a normal user's token, all
+maintenance actions except the check, a restart of Home Assistant, the full flash image.
+Update this after each hardware test.
 
 `esp_websocket_client` 1.9.0 leaves the TLS fields of `WEBSOCKET_EVENT_ERROR` uninitialised.
 Read them in `DISCONNECTED` or `CLOSED`, and only for `WEBSOCKET_ERROR_TYPE_TCP_TRANSPORT`.
@@ -51,6 +55,13 @@ Do not use it on a device that runs the Launcher. See
 `firmware/components/board` holds all hardware access. Its `board.h` has no ESP-IDF
 types, so UI code also builds on the PC. `components/net` holds Wi-Fi, WebSocket, setup
 page and mDNS; `main/` connects everything (tasks, NVS, SD file, inputs).
+
+## Release
+
+`tools/release.sh` builds committed source in `firmware/build/release` with
+`sdkconfig.defaults` only and writes the images and checksums to `dist/`. The first run
+takes over ten minutes, later ones use ccache. The build is reproducible, so there is no
+compile time in the image. The version is in `firmware/CMakeLists.txt`.
 
 ## References
 

@@ -3,10 +3,12 @@
 ## Code and tests
 
 - `firmware/components/ha`: `ha_client.c` (session, requests, reconnect), `ha_dashboard.c`
-  (cards to items, visibility), `ha_areas.c` (area view), `ha_entities.c` (states). No
+  (cards to items, visibility), `ha_areas.c` (area view), `ha_entities.c` (states),
+  `ha_translations.c` (states in the user's language), `ha_maintenance.c` (overview and
+  jobs; uses the client through `ha_client_private.h`). No
   ESP-IDF, no LVGL. The caller provides transport and lock, see `ha_client.h`.
 - `sim/tests/test_ha.c`: unit tests with a fake transport.
-- `tools/mock_ha`: mock server with invented fixtures and end-to-end tests. Covered: wrong
+- `tools/mock_ha`: mock server with invented fixtures and end-to-end tests; `test_maintenance.py` for the maintenance area. Covered: wrong
   token, lost connection, restart, large config, unknown card, `config_not_found`,
   rejected action. The mock fails if a client subscribes with an empty `entity_ids`.
 - Limits: 512 KB per message, 200 items per view.

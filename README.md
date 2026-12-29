@@ -2,8 +2,30 @@
 
 Standalone firmware for the LilyGO T-Deck Plus to show and control Home Assistant.
 
-**Status:** in development. Setup, live dashboards, control pages, graphs and languages were tested on a
-T-Deck Plus. The layout file and maintenance were tested in the simulator only.
+**Status:** version 0.1.0. Setup, live dashboards, control pages, graphs, languages, the
+layout file and the maintenance overview were tested on a T-Deck Plus. The maintenance
+actions that change something were tested in a simulator only.
+
+## Install
+
+**With the [bmorcelli Launcher](https://github.com/bmorcelli/Launcher)** (recommended, keeps
+your other firmware): copy `tdeck-ha-VERSION-launcher.bin` to the SD card or upload it in
+the web page of the Launcher, and install it there. It needs a partition of 1664 KB. If an
+update does not fit into the old partition, delete only `tdeckh` in the Launcher and install
+again. The settings stay.
+
+**Without the Launcher:** this **replaces the Launcher and its partition table and
+deletes all stored settings**, so other firmware on the device is lost. This image was not tried on a device yet.
+
+```bash
+esptool --chip esp32s3 write-flash 0x0 tdeck-ha-VERSION-full-flash.bin
+```
+
+## Access token
+
+In Home Assistant open your profile > Security > Long-lived access tokens and create one for
+the device alone. A normal user is enough for the dashboards, see
+[Maintenance](#maintenance) for the rights.
 
 ## Setup
 
@@ -30,6 +52,27 @@ menu and hidden cards can be changed with a file ([layout](docs/layout.md)).
 | Backspace | Back |
 | `m`, `n`, `p` | Menu, next view, previous view |
 
+## Maintenance
+
+Off by default. Turn it on under Menu > Settings and choose a PIN with 4 to 8 digits. After
+three wrong attempts the next one has to wait 30 seconds, then twice as long each time, up
+to one hour. The area locks itself after two minutes without input. A forgotten PIN can only
+be removed with "Reset all settings".
+
+It shows version, updates, repairs and the last errors, and can check the configuration,
+reload YAML, create a backup, install updates, and restart apps, Home Assistant or the host.
+Only actions that your installation offers are shown. Everything that changes something asks
+first. The device **cannot turn a host on again** after shutting it down.
+
+| Token of | Dashboards | Overview | Errors and actions |
+| --- | --- | --- | --- |
+| a normal user (recommended) | yes | yes | no |
+| an administrator | yes | yes | yes |
+
+For maintenance create a separate administrator for the T-Deck, so that you can revoke its
+token alone. The PIN protects the menu, not the token: it is stored unencrypted, see
+[docs/adr/0003-secrets.md](docs/adr/0003-secrets.md).
+
 ## Known limits
 
 - The token is stored unencrypted, see [ADR 0003](docs/adr/0003-secrets.md).
@@ -37,22 +80,17 @@ menu and hidden cards can be changed with a file ([layout](docs/layout.md)).
 - Graphs need long-term statistics, so only sensors with a `state_class` have lines.
   At most 8 graphs per view and 4 lines per graph.
 - English and German are built in, see [languages](docs/languages.md) for others.
-- The image needs a partition of more than 1536 KB in the Launcher.
+- Unsupported cards, such as maps and cameras, appear as a simple tile with type and entity.
+- A message of Home Assistant may have 512 KB, a view 200 items.
 
 ## Build
 
 Needs ESP-IDF v6.1.1, see `tools/idf.sh` for the expected paths.
 
 ```bash
-cd firmware
-../tools/idf.sh idf.py build
-../tools/idf.sh idf.py merge-bin -o merged.bin
+tools/idf.sh idf.py -C firmware build   # for development
+tools/release.sh                        # both images in dist/, from committed source
 ```
-
-| File in `firmware/build` | Use |
-| --- | --- |
-| `tdeck_ha.bin` | Install with the bmorcelli Launcher |
-| `merged.bin` | Direct flash to 0x0. **Replaces the Launcher and all other firmware** |
 
 Do not use `idf.py flash` on a device with the Launcher: it replaces the Launcher too.
 
@@ -77,27 +115,6 @@ sim/build/test_config docs/config.example.json
 cd tools/mock_ha && uv run pytest -n 3
 ```
 
-## Maintenance
-
-Off by default. Turn it on under Menu > Settings and choose a PIN with 4 to 8 digits. After
-three wrong attempts the next one has to wait 30 seconds, then twice as long each time, up
-to one hour. The area locks itself after two minutes without input. A forgotten PIN can only
-be removed with "Reset all settings".
-
-It shows version, updates, repairs and the last errors, and can check the configuration,
-reload YAML, create a backup, install updates, and restart apps, Home Assistant or the host.
-Only actions that your installation offers are shown. Everything that changes something asks
-first. The device **cannot turn a host on again** after shutting it down.
-
-| Token of | Dashboards | Overview | Errors and actions |
-| --- | --- | --- | --- |
-| a normal user (recommended) | yes | yes | no |
-| an administrator | yes | yes | yes |
-
-For maintenance create a separate administrator for the T-Deck, so that you can revoke its
-token alone. The PIN protects the menu, not the token: it is stored unencrypted, see
-[docs/adr/0003-secrets.md](docs/adr/0003-secrets.md).
-
 ## License
 
 MIT, see [LICENSE](LICENSE).
@@ -105,4 +122,6 @@ MIT, see [LICENSE](LICENSE).
 ## Third-party material
 
 Montserrat (SIL Open Font License 1.1) and Material Design Icons (Apache License 2.0) are
-included as generated bitmap fonts.
+included as generated bitmap fonts. The images contain ESP-IDF, mDNS, the WebSocket client
+and `esp_lvgl_port` (Apache License 2.0), LVGL and cJSON (MIT), and other libraries that come
+with ESP-IDF.

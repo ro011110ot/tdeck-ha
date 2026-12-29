@@ -18,8 +18,7 @@ Deprecated in 9.6: `lv_obj_add_flag` and `lv_obj_remove_flag`. Use setters such 
 ## Kconfig
 
 - `CONFIG_LV_COLOR_FORMAT_RGB565=y`; `LV_COLOR_DEPTH` is deprecated
-- Default heap is LVGL's own pool. `CONFIG_LV_USE_CLIB_MALLOC=y` uses the ESP-IDF heap and
-  can reach PSRAM; decide by measurement.
+- `CONFIG_LV_USE_CUSTOM_MALLOC=y`: `lv_malloc_core()` in `board/display.c` uses PSRAM.
 - `LV_USE_OS` stays `LV_OS_NONE`: `esp_lvgl_port` provides the lock.
 - `CONFIG_LV_USE_GRIDNAV` and `CONFIG_LV_USE_OBSERVER` are useful for tiles and state.
 
@@ -30,6 +29,6 @@ Deprecated in 9.6: `lv_obj_add_flag` and `lv_obj_remove_flag`. Use setters such 
 - Partial rendering, two buffers of 320 x 24 pixels (15,360 bytes each), `buff_dma = true`.
   `buffer_size` is in **pixels**.
 - `swap_bytes = true` for RGB565 over SPI.
-- Landscape: `swap_xy` and one mirror flag in `rotation`. The spike uses `mirror_x`;
-  confirm on the device.
+- Landscape: `swap_xy` and one mirror flag in `rotation`. `mirror_x` is right,
+  device tested.
 - `lvgl_port_lock(0)` waits forever; any other value is a timeout in ms.
