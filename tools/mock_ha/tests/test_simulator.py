@@ -897,7 +897,8 @@ def test_layout_file(tmp_path: Path) -> None:
     simulate(
         MockHomeAssistant(),
         "dashboard-rooms",
-        "see Deckenlicht",
+        # Longer names are shortened in three columns.
+        "see Bettlicht",
         "gone Haustür",
         "gone Luftfeuchte",
         "shot layout_3.ppm",
