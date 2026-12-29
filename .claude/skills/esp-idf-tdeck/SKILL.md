@@ -17,10 +17,13 @@ the boot log was not updated by incremental builds, compare the ELF hash. A run 
 `2962ef6` confirmed removing secrets from the file, German and English, and reconnecting
 after Wi-Fi loss. Version `7f42130` confirmed the layout file, the PIN with its delay and
 lock, the maintenance overview and the configuration check with an admin token; after 16
-minutes 158 KB internal RAM (lowest 124) and 7.5 MB PSRAM were free.
+minutes 158 KB internal RAM (lowest 124) and 7.5 MB PSRAM were free. Version 0.1.0
+restarted the real Home Assistant from the maintenance area and was connected again by
+itself after 42 seconds.
 
 Not confirmed on the device: mDNS search, setup by keyboard, a normal user's token, all
-maintenance actions except the check, a restart of Home Assistant, the full flash image.
+maintenance actions except the check and the restart of Home Assistant, the full flash
+image.
 Update this after each hardware test.
 
 `esp_websocket_client` 1.9.0 leaves the TLS fields of `WEBSOCKET_EVENT_ERROR` uninitialised.

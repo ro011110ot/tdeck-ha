@@ -3,8 +3,8 @@
 Standalone firmware for the LilyGO T-Deck Plus to show and control Home Assistant.
 
 **Status:** version 0.1.0. Setup, live dashboards, control pages, graphs, languages, the
-layout file and the maintenance overview were tested on a T-Deck Plus. The maintenance
-actions that change something were tested in a simulator only.
+layout file, the maintenance overview and restarting Home Assistant were tested on a
+T-Deck Plus. The other maintenance actions were tested in a simulator only.
 
 ## Install
 

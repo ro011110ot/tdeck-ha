@@ -9,7 +9,7 @@ Verified 2026-12-28 against `home-assistant/core` dev commit e88c07c (2027.1 dev
 `home-assistant/frontend` dev. The survey in `tools/ha_probe`
 ran read-only against the user's instance (2026.12.3). The C client was tested against the
 mock, and by the user on the device against that instance: dashboards, switching,
-maintenance overview and configuration check.
+maintenance overview, configuration check and restart.
 
 ## Rules
 
