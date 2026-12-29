@@ -9,13 +9,15 @@ T-Deck Plus. The other maintenance actions were tested in a simulator only.
 ## Install
 
 **With the [bmorcelli Launcher](https://github.com/bmorcelli/Launcher)** (recommended, keeps
-your other firmware): copy `tdeck-ha-VERSION-launcher.bin` to the SD card or upload it in
+your other firmware): download `tdeck-ha-VERSION-launcher.bin` from the
+[releases](https://github.com/ro011110ot/tdeck-ha/releases), copy it to the SD card or upload it in
 the web page of the Launcher, and install it there. It needs a partition of 1664 KB. If an
 update does not fit into the old partition, delete only `tdeckh` in the Launcher and install
 again. The settings stay.
 
 **Without the Launcher:** this **replaces the Launcher and its partition table and
-deletes all stored settings**, so other firmware on the device is lost. This image was not tried on a device yet.
+deletes all stored settings**, so other firmware on the device is lost. This image was not tried on a
+device yet, so it is not part of the releases. `tools/release.sh` builds it.
 
 ```bash
 esptool --chip esp32s3 write-flash 0x0 tdeck-ha-VERSION-full-flash.bin
@@ -91,6 +93,9 @@ Needs ESP-IDF v6.1.1, see `tools/idf.sh` for the expected paths.
 tools/idf.sh idf.py -C firmware build   # for development
 tools/release.sh                        # both images in dist/, from committed source
 ```
+
+A pushed tag such as `v0.1.0` lets GitHub build, test and publish a release
+(`.github/workflows/release.yml`). It must match the version in `firmware/CMakeLists.txt`.
 
 Do not use `idf.py flash` on a device with the Launcher: it replaces the Launcher too.
 

@@ -13,9 +13,9 @@ SD card, NVS, trackball click, display timeout, reconnect after Wi-Fi loss, live
 switching. Third test the same day: long press, control pages, graphs, scrolling. After 5
 minutes 159 KB internal RAM (lowest 124) and 7.5 MB PSRAM were free. The compile time in
 the boot log was not updated by incremental builds, compare the ELF hash. A run of 7.5 hours
-(version `d63c9ff`, 27,062 s) kept these values constant. Version
-`2962ef6` confirmed removing secrets from the file, German and English, and reconnecting
-after Wi-Fi loss. Version `7f42130` confirmed the layout file, the PIN with its delay and
+(version `4fada57`, 27,062 s) kept these values constant. Version
+`23bf083` confirmed removing secrets from the file, German and English, and reconnecting
+after Wi-Fi loss. Version `41bd4bd` confirmed the layout file, the PIN with its delay and
 lock, the maintenance overview and the configuration check with an admin token; after 16
 minutes 158 KB internal RAM (lowest 124) and 7.5 MB PSRAM were free. Version 0.1.0
 restarted the real Home Assistant from the maintenance area and was connected again by
@@ -65,6 +65,8 @@ page and mDNS; `main/` connects everything (tasks, NVS, SD file, inputs).
 `sdkconfig.defaults` only and writes the images and checksums to `dist/`. The first run
 takes over ten minutes, later ones use ccache. The build is reproducible, so there is no
 compile time in the image. The version is in `firmware/CMakeLists.txt`.
+A pushed tag `v<version>` runs the same script in `.github/workflows/release.yml`, then all
+tests, and publishes the Launcher image. Start the workflow by hand to test without release.
 
 ## References
 

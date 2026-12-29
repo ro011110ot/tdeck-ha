@@ -4,6 +4,12 @@
 # The Espressif installer created no activation script for v6.1.1 on this machine,
 # so the environment is assembled here from the installed tools.
 set -euo pipefail
+# In CI the official container has set up everything already.
+if [[ "${TDECK_IDF_ACTIVE:-}" == 1 ]]; then
+    export IDF_CCACHE_ENABLE=1
+    unset CC CXX
+    exec "$@"
+fi
 tools="${IDF_TOOLS_PATH:-$HOME/.espressif/tools}"
 export IDF_TOOLS_PATH="$tools"
 export IDF_PATH="${TDECK_IDF_PATH:-$HOME/.espressif/v6.1.1/esp-idf}"
