@@ -255,6 +255,7 @@ static void open_test(void)
     s_test.page = page;
     s_link_error[0] = '\0';
     ui_add_heading(page, "Connection test");
+    ui_add_text(page, s_draft.url, COLOR_TEXT);
     s_test.wifi = ui_add_text(page, "", COLOR_TEXT);
     s_test.link = ui_add_text(page, "", COLOR_TEXT);
     if (!config_url_is_encrypted(s_draft.url)) {

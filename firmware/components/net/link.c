@@ -11,6 +11,7 @@
 #include "esp_websocket_client.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/queue.h"
+#include "mbedtls/x509.h"
 #include "net.h"
 
 #define SEND_QUEUE_LENGTH 16
@@ -134,8 +135,18 @@ static void on_data(ha_client_t *client, const esp_websocket_event_data_t *event
 
 static const char *describe(const esp_websocket_error_codes_t *error)
 {
-    if (error->esp_tls_cert_verify_flags) {
-        return "certificate is not trusted";
+    uint32_t flags = (uint32_t)error->esp_tls_cert_verify_flags;
+    if (flags == UINT32_MAX) {
+        return "certificate check was aborted";
+    }
+    if (flags & MBEDTLS_X509_BADCERT_CN_MISMATCH) {
+        return "certificate belongs to another address";
+    }
+    if (flags & MBEDTLS_X509_BADCERT_NOT_TRUSTED) {
+        return "issuer of the certificate is unknown";
+    }
+    if (flags) {
+        return "certificate is not valid";
     }
     switch (error->esp_tls_last_esp_err) {
     case ESP_ERR_ESP_TLS_CANNOT_RESOLVE_HOSTNAME:
@@ -167,8 +178,10 @@ static void on_event(void *arg, esp_event_base_t base, int32_t id, void *data)
         break;
     case WEBSOCKET_EVENT_ERROR:
         atomic_store(&s_error, describe(&event->error_handle));
-        ESP_LOGW(TAG, "%s (tls 0x%x, http %d)", link_error(),
+        ESP_LOGW(TAG, "%s (tls 0x%x, stack 0x%x, certificate 0x%x, http %d)", link_error(),
                  event->error_handle.esp_tls_last_esp_err,
+                 event->error_handle.esp_tls_stack_err,
+                 event->error_handle.esp_tls_cert_verify_flags,
                  event->error_handle.esp_ws_handshake_status_code);
         break;
     case WEBSOCKET_EVENT_DISCONNECTED:
