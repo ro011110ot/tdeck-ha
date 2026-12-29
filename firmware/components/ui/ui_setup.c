@@ -504,7 +504,7 @@ static void open_portal(lv_event_t *event)
     s_portal_page = ui_push_page(on_portal_closed);
     if (s_portal_page) {
         ui_add_heading(s_portal_page, "Starting...");
-        s_platform->start_portal();
+        s_platform->start_portal(&s_active);
     }
 }
 

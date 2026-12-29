@@ -43,7 +43,9 @@ typedef enum {
 typedef struct {
     void (*scan_wifi)(void);    /* -> ui_networks_found() */
     void (*find_servers)(void); /* -> ui_server_found(), needs Wi-Fi */
-    void (*start_portal)(void); /* -> ui_portal_started(), ui_settings_received() */
+    /* -> ui_portal_started(), ui_settings_received(). The page changes a copy of
+     * current, so fields that it does not show keep their value. */
+    void (*start_portal)(const config_t *current);
     void (*stop_portal)(void);
     /* Takes the client offline at once, then connects without saving. Without a token
      * it joins only the Wi-Fi network. */

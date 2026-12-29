@@ -452,6 +452,8 @@ def test_setup_with_the_web_page(tmp_path: Path) -> None:
         card=sent,
     )
     assert "portal stopped" in output
+    # Fields that the page does not show keep their defaults.
+    assert "brightness=12 timeout=60" in output
 
 
 def test_changed_file_is_offered(tmp_path: Path) -> None:

@@ -10,7 +10,7 @@
 #define DELAY_MS 150
 
 static ha_client_t *s_client;
-static config_t s_saved, s_used;
+static config_t s_saved, s_used, s_portal_config;
 static ui_net_state_t s_wifi;
 
 /* Answers arrive later, as on the device. */
@@ -36,8 +36,9 @@ static void find_servers(void)
     later(&s_wanted.servers);
 }
 
-static void start_portal(void)
+static void start_portal(const config_t *current)
 {
+    s_portal_config = *current;
     later(&s_wanted.portal);
 }
 
@@ -81,7 +82,7 @@ static void import(const char *path, bool from_file)
     size_t length = 0;
     char error[CONFIG_ERROR_SIZE] = "No SD card or no file";
     char *text = read_file(path, &length);
-    config_t config = s_saved;
+    config_t config = from_file ? s_saved : s_portal_config;
     if (text && config_parse(&config, text, length, error)) {
         ui_settings_received(&config, from_file);
     } else {

@@ -26,7 +26,9 @@ static ha_client_t *s_client;
 static TaskHandle_t s_task;
 static atomic_uint s_requests;
 static atomic_bool s_portal_wanted;
-static config_t s_requested; /* Protected by the UI lock. */
+/* Protected by the UI lock. */
+static config_t s_requested;
+static config_t s_portal_config;
 
 /* Only used by the network task. */
 static config_t s_used;
@@ -59,8 +61,9 @@ void network_find_servers(void)
     request(REQUEST_SERVERS);
 }
 
-void network_start_portal(void)
+void network_start_portal(const config_t *current)
 {
+    s_portal_config = *current;
     atomic_store(&s_portal_wanted, true);
     wake();
 }
@@ -154,8 +157,9 @@ static void open_portal(void)
     s_portal_running = true;
     wifi_start_access_point(ssid, password);
     s_report = true;
-    portal_start(&s_used, s_networks, count, on_portal_settings);
     board_ui_lock();
+    /* No web server is running yet, so nothing in here waits for the lock. */
+    portal_start(&s_portal_config, s_networks, count, on_portal_settings);
     ui_portal_started(ssid, password, "http://192.168.4.1");
     board_ui_unlock();
 }
