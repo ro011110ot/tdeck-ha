@@ -1,4 +1,4 @@
-#include "ha_client.h"
+#include "ha_client_private.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -8,6 +8,7 @@
 
 #define BACKOFF_MIN_MS 1000
 #define BACKOFF_MAX_MS 60000
+#define BACKOFF_RESTART_MS 5000
 #define HANDSHAKE_TIMEOUT_MS 20000
 #define PING_AFTER_MS 25000
 #define PONG_TIMEOUT_MS 10000
@@ -97,6 +98,22 @@ static void cancel(ha_client_t *client, int kind)
             client->pending[i] = (ha_pending_t){0};
         }
     }
+}
+
+uint32_t ha_client_request(ha_client_t *client, int kind, const char *type,
+                           cJSON *message)
+{
+    return request(client, kind, type, message);
+}
+
+void ha_client_cancel(ha_client_t *client, int kind)
+{
+    cancel(client, kind);
+}
+
+void ha_client_notify(ha_client_t *client, unsigned what)
+{
+    changed(client, what);
 }
 
 static void drop_registries(ha_client_t *client)
@@ -302,6 +319,17 @@ static void on_user_language(ha_client_t *client, const cJSON *result)
     }
 }
 
+/* Text for the user about a refused request. */
+static const char *problem_text(const cJSON *error)
+{
+    const char *code = text(error, "code");
+    const char *detail = text(error, "message");
+    return code && strcmp(code, "unauthorized") == 0
+               ? "Not allowed for this Home Assistant user"
+           : detail ? detail
+                    : "Action failed";
+}
+
 static void on_result(ha_client_t *client, const cJSON *message)
 {
     const cJSON *id = cJSON_GetObjectItemCaseSensitive(message, "id");
@@ -362,12 +390,13 @@ static void on_result(ha_client_t *client, const cJSON *message)
         break;
     case REQUEST_CALL:
         if (!ok) {
-            const char *detail = text(error, "message");
-            show_message(client, strcmp(code, "unauthorized") == 0
-                                     ? "Not allowed for this Home Assistant user"
-                                 : detail ? detail
-                                          : "Action failed");
+            show_message(client, problem_text(error));
         }
+        break;
+    case REQUEST_MAINTENANCE:
+    case REQUEST_JOB:
+    case REQUEST_STARTED:
+        ha_maintenance_answer(client, kind, result, ok ? NULL : problem_text(error));
         break;
     default:
         break;
@@ -377,6 +406,11 @@ static void on_result(ha_client_t *client, const cJSON *message)
 static void on_event(ha_client_t *client, const cJSON *message)
 {
     const cJSON *id = cJSON_GetObjectItemCaseSensitive(message, "id");
+    if (cJSON_IsNumber(id) &&
+        ha_maintenance_event(client, id->valuedouble,
+                             cJSON_GetObjectItemCaseSensitive(message, "event"))) {
+        return;
+    }
     if (!cJSON_IsNumber(id) || id->valuedouble != client->subscription) {
         return; /* From a view that was left. */
     }
@@ -411,6 +445,7 @@ static void on_auth_ok(ha_client_t *client, const cJSON *message)
     cJSON *key = cJSON_CreateObject();
     cJSON_AddStringToObject(key, "key", "language");
     request(client, REQUEST_USER_LANGUAGE, "frontend/get_user_data", key);
+    ha_maintenance_connected(client);
 }
 
 static void handle(ha_client_t *client, const cJSON *message)
@@ -426,6 +461,7 @@ static void handle(ha_client_t *client, const cJSON *message)
             on_auth_ok(client, message);
         } else if (strcmp(type, "auth_invalid") == 0) {
             client->state = HA_BAD_TOKEN;
+            ha_maintenance_rejected(client);
             client->config.close(client->config.context);
             changed(client, HA_CHANGED_STATE);
         }
@@ -460,6 +496,7 @@ void ha_client_free(ha_client_t *client)
     for (size_t i = 0; i < HA_MAX_HISTORIES; i++) {
         ha_client_drop_history(client, i);
     }
+    ha_maintenance_free(client);
     *client = (ha_client_t){0};
 }
 
@@ -479,6 +516,10 @@ static void disconnected(ha_client_t *client)
         if (client->histories[i]) {
             client->histories[i]->loading = false;
         }
+    }
+    ha_maintenance_disconnected(client);
+    if (ha_maintenance_waits(client) && client->backoff_ms > BACKOFF_RESTART_MS) {
+        client->backoff_ms = BACKOFF_RESTART_MS;
     }
     client->deadline_ms = client->now_ms + client->backoff_ms;
     client->backoff_ms = client->backoff_ms * 2 > BACKOFF_MAX_MS
@@ -530,7 +571,7 @@ void ha_client_dropped_message(ha_client_t *client)
         cancel(client, REQUEST_CONFIG);
         show_message(client, "Dashboard is too large for this device");
         changed(client, HA_CHANGED_VIEW);
-    } else {
+    } else if (!ha_maintenance_lost(client)) {
         show_message(client, "A message was too large and was skipped");
     }
     unlock(client);
@@ -606,6 +647,7 @@ void ha_client_tick(ha_client_t *client, uint32_t now_ms)
     case HA_BAD_TOKEN:
         break;
     }
+    ha_maintenance_tick(client);
     unlock(client);
 }
 
@@ -639,8 +681,8 @@ const ha_view_t *ha_client_view(const ha_client_t *client)
                : NULL;
 }
 
-bool ha_client_call(ha_client_t *client, const char *service, const cJSON *data,
-                    const cJSON *target)
+bool ha_client_send_call(ha_client_t *client, int kind, const char *service,
+                         const cJSON *data, const cJSON *target)
 {
     const char *dot = service ? strchr(service, '.') : NULL;
     if (!dot) {
@@ -657,7 +699,16 @@ bool ha_client_call(ha_client_t *client, const char *service, const cJSON *data,
     if (target) {
         cJSON_AddItemToObject(message, "target", cJSON_Duplicate(target, true));
     }
-    if (!request(client, REQUEST_CALL, "call_service", message)) {
+    return request(client, kind, "call_service", message) != 0;
+}
+
+bool ha_client_call(ha_client_t *client, const char *service, const cJSON *data,
+                    const cJSON *target)
+{
+    if (!service || !strchr(service, '.')) {
+        return false;
+    }
+    if (!ha_client_send_call(client, REQUEST_CALL, service, data, target)) {
         show_message(client, "Not connected");
         return false;
     }

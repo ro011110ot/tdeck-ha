@@ -60,9 +60,9 @@ static void try_config(const config_t *config)
 static void save_config(const config_t *config)
 {
     s_saved = *config;
-    printf("saved ssid=%s url=%s dashboard=%s brightness=%d timeout=%d\n",
+    printf("saved ssid=%s url=%s dashboard=%s brightness=%d timeout=%d maintenance=%d pin=%s\n",
            s_saved.wifi_ssid, s_saved.url, s_saved.dashboard, s_saved.brightness,
-           s_saved.display_timeout_s);
+           s_saved.display_timeout_s, s_saved.maintenance, s_saved.pin);
 }
 
 static char *read_file(const char *path, size_t *length)
@@ -160,6 +160,11 @@ static void load_look(void)
     free(layout);
 }
 
+static void save_pin_failures(int count)
+{
+    printf("pin failures %d\n", count);
+}
+
 static const ui_platform_t s_platform = {
     .scan_wifi = scan_wifi,       .find_servers = find_servers,
     .start_portal = start_portal, .stop_portal = stop_portal,
@@ -167,6 +172,7 @@ static const ui_platform_t s_platform = {
     .import_file = import_file,   .clean_file = clean_file,
     .reset = reset,               .set_brightness = set_brightness,
     .load_language = load_language,
+    .save_pin_failures = save_pin_failures,
 };
 
 void platform_submit(const char *path)
@@ -226,6 +232,8 @@ void platform_start(ha_client_t *client, const config_t *config)
     s_saved = *config;
     ha_client_set_enabled(client, false);
     load_look();
+    const char *failures = getenv("SIM_PIN_FAILURES");
+    ui_set_pin_failures(failures ? atoi(failures) : 0);
     ui_create(client, &s_platform, config);
     if (config_is_complete(config)) {
         try_config(config);

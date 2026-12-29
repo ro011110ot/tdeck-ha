@@ -26,5 +26,8 @@ char *settings_read_language(const char *code);
 /* The language of the last start, "en" at first. */
 void settings_last_language(char code[CONFIG_LANGUAGE_SIZE]);
 void settings_save_last_language(const char *code);
+/* Number of wrong PINs since the last right one. */
+int settings_pin_failures(void);
+void settings_save_pin_failures(int count);
 /* Removes password, token and PIN from the file. */
 bool settings_clean_file(void);

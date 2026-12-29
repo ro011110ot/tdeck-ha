@@ -669,6 +669,13 @@ void ui_settings_received(const config_t *config, bool from_file)
     if (!s_setup_open) {
         open_start();
     }
+    /* A file on the card must not replace the PIN of this Home Assistant user. Who forgot
+     * it can reset the device, but needs a new token then. */
+    if (s_active.pin[0] && strcmp(copy->pin, s_active.pin) != 0 &&
+        strcmp(copy->token, s_active.token) == 0) {
+        strcpy(copy->pin, s_active.pin);
+        ui_show_message(tr("The PIN can only be changed in the maintenance area"));
+    }
     s_draft = *copy;
     free(copy);
     s_draft_from_file = from_file;
@@ -758,6 +765,24 @@ static void on_start_dashboard(lv_event_t *event)
     }
 }
 
+static void show_settings_again(void)
+{
+    ui_setup_language_changed();
+}
+
+static void on_maintenance(lv_event_t *event)
+{
+    if (ui_is_hold(event)) {
+        return;
+    }
+    if (!s_active.maintenance && !s_active.pin[0]) {
+        ui_maintenance_new_pin(show_settings_again);
+    } else {
+        ui_setup_save_maintenance(!s_active.maintenance, NULL);
+        show_settings_again();
+    }
+}
+
 static void reset_now(void)
 {
     s_platform->reset();
@@ -796,6 +821,9 @@ void ui_setup_open_settings(void)
              s_active.language[0] ? s_active.language : tr("Automatic"));
     ui_add_row(page, "translate", text, open_languages, NULL);
     ui_add_row(page, "home", tr("Use this dashboard at the start"), on_start_dashboard, NULL);
+    ui_add_row(page, "shield-home",
+               s_active.maintenance ? tr("Maintenance area: on") : tr("Maintenance area: off"),
+               on_maintenance, NULL);
     ui_add_row(page, "trash-can", tr("Reset all settings"), on_reset, NULL);
     show_settings();
 }
@@ -840,6 +868,20 @@ void ui_setup_update(void)
 bool ui_setup_is_done(void)
 {
     return config_is_complete(&s_active);
+}
+
+const config_t *ui_setup_config(void)
+{
+    return &s_active;
+}
+
+void ui_setup_save_maintenance(bool enabled, const char *pin)
+{
+    s_active.maintenance = enabled;
+    if (pin) {
+        snprintf(s_active.pin, sizeof(s_active.pin), "%s", pin);
+    }
+    s_platform->save_config(&s_active);
 }
 
 bool ui_setup_is_encrypted(void)

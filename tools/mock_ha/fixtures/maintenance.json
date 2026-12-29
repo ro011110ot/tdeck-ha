@@ -1,0 +1,79 @@
+{
+ "services": {
+  "homeassistant": {
+   "check_config": {},
+   "reload_all": {},
+   "restart": {},
+   "turn_on": {}
+  },
+  "backup": {
+   "create_automatic": {}
+  },
+  "update": {
+   "install": {},
+   "skip": {}
+  },
+  "hassio": {
+   "app_restart": {},
+   "addon_restart": {},
+   "host_reboot": {},
+   "host_shutdown": {}
+  }
+ },
+ "issues": [
+  {
+   "domain": "homeassistant",
+   "issue_domain": "mqtt",
+   "issue_id": "x1",
+   "translation_key": "deprecated_yaml",
+   "ignored": false,
+   "severity": "warning"
+  },
+  {
+   "domain": "hue",
+   "issue_domain": null,
+   "issue_id": "old_bridge",
+   "translation_key": null,
+   "ignored": true,
+   "severity": "warning"
+  }
+ ],
+ "log": [
+  {
+   "name": "homeassistant.components.mqtt",
+   "message": [
+    "Unable to connect to the broker at 192.0.2.7"
+   ],
+   "level": "ERROR",
+   "source": [
+    "a.py",
+    1
+   ],
+   "count": 3
+  },
+  {
+   "name": "homeassistant.helpers.entity",
+   "message": [
+    "Update is slow"
+   ],
+   "level": "WARNING",
+   "source": [
+    "b.py",
+    2
+   ],
+   "count": 1
+  }
+ ],
+ "apps": [
+  {
+   "slug": "core_mosquitto",
+   "name": "Mosquitto broker",
+   "state": "started"
+  },
+  {
+   "slug": "core_ssh",
+   "name": "Terminal & SSH",
+   "state": "stopped"
+  }
+ ]
+}

@@ -107,6 +107,14 @@ class MockHomeAssistant:
         self.starting = False  # Dashboards are not loaded yet.
         self.silent = False  # Accepts messages, but never answers.
         self.rejected_services: set[str] = set()
+        self.maintenance: Json = load("maintenance")
+        self.admin = True
+        self.config_error: str | None = None
+        self.offline_seconds = 1.0  # During a restart.
+        self.starting_seconds = 1.0  # After it, until everything is loaded.
+        self.run_state = "RUNNING"
+        self.oversized: set[str] = set()  # Commands with a huge answer.
+        self._tasks: set[asyncio.Task[None]] = set()
         self._sockets: dict[ServerConnection, dict[int, list[str]]] = {}
         self._server: Server | None = None
         self.port = 0
@@ -122,6 +130,29 @@ class MockHomeAssistant:
             self._server.close()
             await self._server.wait_closed()
             self._server = None
+
+    async def _restart(self, back: bool) -> None:
+        """Go offline like a real restart, or for good."""
+        await asyncio.sleep(0.3)
+        await self.stop()
+        if back:
+            await asyncio.sleep(self.offline_seconds)
+            self.run_state = "STARTING"
+            await self.start()
+            await asyncio.sleep(self.starting_seconds)
+            self.run_state = "RUNNING"
+
+    def _maintain(self, service: str) -> str | None:
+        """Run a maintenance action. Returns an error message or None."""
+        checks = ("check_config", "reload_all", "restart")
+        domain, name = service.split(".")
+        if domain == "homeassistant" and name in checks and self.config_error:
+            return f"The system cannot {name}: {self.config_error}"
+        if name in ("restart", "host_reboot", "host_shutdown"):
+            task = asyncio.create_task(self._restart(name != "host_shutdown"))
+            self._tasks.add(task)
+            task.add_done_callback(self._tasks.discard)
+        return None
 
     async def set_state(self, entity_id: str, state: str, **attributes: Any) -> None:
         """Change a state and tell all subscribers."""
@@ -208,12 +239,34 @@ class MockHomeAssistant:
             if service in self.rejected_services:
                 await self._error(socket, message, "unauthorized", "Unauthorized")
                 return
+            if problem := self._maintain(service):
+                await self._error(socket, message, "home_assistant_error", problem)
+                return
         elif kind == "frontend/get_user_data":
             assert message["key"] == "language"
             language = self.user_language
             result = {"value": {"language": language} if language else None}
         elif kind == "get_config":
-            result = {"language": self.system_language, "version": "2026.12.3"}
+            result = {
+                "language": self.system_language,
+                "version": "2026.12.3",
+                "state": self.run_state,
+            }
+        elif kind == "auth/current_user":
+            result = {"name": "T-Deck", "is_owner": False, "is_admin": self.admin}
+        elif kind == "get_services":
+            result = self.maintenance["services"]
+        elif kind == "repairs/list_issues":
+            result = {"issues": self.maintenance["issues"]}
+        elif kind in ("system_log/list", "supervisor/api"):
+            if not self.admin:
+                await self._error(socket, message, "unauthorized", "Unauthorized")
+                return
+            if kind == "system_log/list":
+                result = self.maintenance["log"]
+            else:
+                assert (message["endpoint"], message["method"]) == ("/addons", "get")
+                result = {"addons": self.maintenance["apps"]}
         elif kind == "frontend/get_translations":
             assert message["category"] == "entity_component"
             texts = load("translations").get(message["language"], {})
@@ -230,6 +283,8 @@ class MockHomeAssistant:
         elif kind != "subscribe_entities":
             await self._error(socket, message, "unknown_command", "Unknown command.")
             return
+        if kind in self.oversized:
+            result = "x" * 600_000
         answer = {"id": message["id"], "type": "result", "success": True}
         await socket.send(json.dumps(answer | {"result": result}))
         if kind == "subscribe_entities":

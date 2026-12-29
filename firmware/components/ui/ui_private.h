@@ -55,6 +55,7 @@ lv_obj_t *ui_push_page(void (*on_close)(void));
 void ui_pop_page(void);
 void ui_pop_all_pages(void);
 lv_obj_t *ui_top_page(void);
+lv_obj_t *ui_focus(void);
 void ui_set_focus(lv_obj_t *target);
 lv_obj_t *ui_add_heading(lv_obj_t *page, const char *text);
 lv_obj_t *ui_add_text(lv_obj_t *page, const char *text, lv_color_t color);
@@ -138,6 +139,20 @@ void ui_setup_apply_language(void);
 bool ui_setup_character(char character);
 bool ui_setup_is_done(void);
 bool ui_setup_is_encrypted(void);
+/* The saved settings. */
+const config_t *ui_setup_config(void);
+/* pin may be NULL to keep it. */
+void ui_setup_save_maintenance(bool enabled, const char *pin);
+
+/* ui_maintenance.c */
+void ui_maintenance_create(ha_client_t *client, const ui_platform_t *platform);
+/* Asks for the PIN first. */
+void ui_maintenance_open(void);
+/* Saves a new PIN, turns the area on and calls next. */
+void ui_maintenance_new_pin(void (*next)(void));
+void ui_maintenance_update(void);
+/* Returns true if the PIN page took the key. */
+bool ui_maintenance_character(char character);
 
 /* ui_view.c */
 void ui_view_build(lv_obj_t *page, const ha_client_t *client);

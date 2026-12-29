@@ -7,7 +7,8 @@
  *   see TEXT | gone TEXT (wait up to 5 s) | shot FILE.ppm
  *
  * URL is the base address, for example http://127.0.0.1:8123. "setup" starts without
- * settings. The access token comes from SIM_TOKEN, the file of the SD card from SIM_FILE. Use the mock server, not a real instance. */
+ * settings. The access token comes from SIM_TOKEN, the file of the SD card from SIM_FILE, the
+ * PIN of the maintenance area from SIM_PIN. Use the mock server, not a real instance. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -288,6 +289,9 @@ int main(int argc, char **argv)
         snprintf(settings.token, sizeof(settings.token), "%s",
                  token ? token : "mock-token");
     }
+    const char *pin = getenv("SIM_PIN"); /* Turns the maintenance area on. May be empty. */
+    settings.maintenance = pin != NULL;
+    snprintf(settings.pin, sizeof(settings.pin), "%s", pin ? pin : "");
     platform_start(&s_client, &settings);
     ui_set_status(&(ui_status_t){.wifi_connected = true, .battery_percent = 80,
                                  .time = "12:34"});

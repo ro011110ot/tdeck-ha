@@ -508,8 +508,143 @@ static void test_visibility(void)
                    "off"));
 }
 
+/* --- Maintenance --- */
+
+#define SERVICES                                                                    \
+    "{\"homeassistant\":{\"check_config\":{},\"restart\":{}},\"backup\":"           \
+    "{\"create_automatic\":{}},\"update\":{\"install\":{}},\"hassio\":"             \
+    "{\"addon_restart\":{},\"host_shutdown\":{}}}"
+
+static void open_maintenance(void)
+{
+    setup();
+    log_in();
+    answer("lovelace/config", OK(TWO_VIEWS));
+    ha_maintenance_open(&s_client);
+    tick(100);
+    answer("auth/current_user", OK("{\"is_admin\":true}"));
+    answer("config/entity_registry/list_for_display",
+           OK("{\"entities\":[{\"ei\":\"update.a\"},{\"ei\":\"light.a\"}]}"));
+    const cJSON *watch = sent("subscribe_entities");
+    CHECK(cJSON_GetArraySize(cJSON_GetObjectItem(watch, "entity_ids")) == 1);
+    answer("subscribe_entities",
+           "\"type\":\"event\",\"event\":{\"a\":{\"update.a\":{\"s\":\"on\",\"a\":"
+           "{\"supported_features\":1}}}}");
+    answer("get_services", OK(SERVICES));
+    answer("repairs/list_issues", OK("{\"issues\":[]}"));
+    answer("system_log/list", OK("[]"));
+    answer("supervisor/api", OK("{\"addons\":[{\"slug\":\"x\",\"name\":\"X\"}]}"));
+    CHECK(s_client.maintenance->step == HA_LOAD_DONE);
+    CHECK(ha_maintenance_update_count(&s_client) == 1);
+}
+
+static bool last_service_is(const char *service)
+{
+    const cJSON *call = sent("call_service");
+    return call &&
+           strcmp(cJSON_GetObjectItem(call, "service")->valuestring, service) == 0;
+}
+
+static void reconnect(void)
+{
+    tick(6000); /* The longest pause while a restart is expected. */
+    log_in();
+}
+
+static void test_maintenance_restart(void)
+{
+    open_maintenance();
+    const ha_maintenance_t *m = s_client.maintenance;
+    CHECK(!ha_maintenance_run(&s_client, HA_JOB_REBOOT, NULL)); /* Not offered. */
+    CHECK(ha_maintenance_run(&s_client, HA_JOB_RESTART, NULL));
+    CHECK(m->phase == HA_PHASE_CHECKING && last_service_is("check_config"));
+    CHECK(!ha_maintenance_run(&s_client, HA_JOB_CHECK, NULL)); /* One at a time. */
+    answer("call_service", OK("null"));
+    CHECK(m->phase == HA_PHASE_RUNNING && last_service_is("restart"));
+    answer("call_service", OK("null"));
+    CHECK(m->phase == HA_PHASE_STOPPING);
+    ha_client_closed(&s_client);
+    CHECK(m->phase == HA_PHASE_OFFLINE);
+    for (int i = 0; i < 8; i++) { /* Still off: the pauses stay short. */
+        int opened = s_fake.opened;
+        tick(6000);
+        CHECK(s_fake.opened == opened + 1);
+        ha_client_closed(&s_client);
+    }
+    reconnect();
+    CHECK(m->phase == HA_PHASE_STARTING);
+    tick(10);
+    answer("get_config", OK("{\"state\":\"STARTING\"}"));
+    CHECK(m->phase == HA_PHASE_STARTING);
+    ha_client_closed(&s_client); /* A proxy may close it once more. */
+    CHECK(m->phase == HA_PHASE_OFFLINE);
+    reconnect();
+    tick(10);
+    answer("get_config", OK("{\"state\":\"RUNNING\"}"));
+    CHECK(m->phase == HA_PHASE_DONE && m->returned);
+    teardown();
+}
+
+static void test_maintenance_failures(void)
+{
+    open_maintenance();
+    const ha_maintenance_t *m = s_client.maintenance;
+    /* Lost before the restart was requested. */
+    CHECK(ha_maintenance_run(&s_client, HA_JOB_RESTART, NULL));
+    ha_client_closed(&s_client);
+    CHECK(m->phase == HA_PHASE_FAILED && !last_service_is("restart"));
+    CHECK(!ha_maintenance_is_busy(&s_client));
+    reconnect();
+    CHECK(!last_service_is("restart")); /* Never repeated on its own. */
+
+    CHECK(ha_maintenance_run(&s_client, HA_JOB_BACKUP, NULL));
+    ha_client_closed(&s_client);
+    CHECK(m->phase == HA_PHASE_FAILED && strstr(m->problem, "unknown"));
+    reconnect();
+
+    CHECK(ha_maintenance_run(&s_client, HA_JOB_BACKUP, NULL));
+    answer("call_service", FAIL("unauthorized"));
+    CHECK(m->phase == HA_PHASE_FAILED && strstr(m->problem, "Not allowed"));
+
+    /* Accepted, but Home Assistant does not stop. */
+    CHECK(ha_maintenance_run(&s_client, HA_JOB_RESTART, NULL));
+    answer("call_service", OK("null"));
+    answer("call_service", OK("null"));
+    CHECK(m->phase == HA_PHASE_STOPPING);
+    for (int i = 0; i < 31; i++) {
+        tick(10000);
+        receive("{\"id\":0,\"type\":\"pong\"}"); /* The connection is fine. */
+    }
+    CHECK(m->phase == HA_PHASE_FAILED);
+    teardown();
+}
+
+static void test_maintenance_arguments(void)
+{
+    open_maintenance();
+    const ha_maintenance_t *m = s_client.maintenance;
+    CHECK(!ha_maintenance_run(&s_client, HA_JOB_UPDATE, "update.unknown"));
+    CHECK(ha_maintenance_run(&s_client, HA_JOB_UPDATE, "update.a"));
+    CHECK(!cJSON_HasObjectItem(sent("call_service"), "service_data")); /* No backup. */
+    answer("call_service", OK("null"));
+    CHECK(m->phase == HA_PHASE_DONE);
+    /* The name before Home Assistant 2026. */
+    CHECK(ha_maintenance_run(&s_client, HA_JOB_APP_RESTART, "x"));
+    CHECK(last_service_is("addon_restart"));
+    CHECK(cJSON_HasObjectItem(cJSON_GetObjectItem(sent("call_service"), "service_data"),
+                              "addon"));
+    answer("call_service", OK("null"));
+    CHECK(ha_maintenance_run(&s_client, HA_JOB_SHUTDOWN, NULL));
+    ha_client_closed(&s_client);
+    CHECK(m->phase == HA_PHASE_DONE && !m->returned);
+    teardown();
+}
+
 int main(void)
 {
+    test_maintenance_restart();
+    test_maintenance_failures();
+    test_maintenance_arguments();
     test_login_and_subscription();
     test_wrong_token_is_final();
     test_disabled_and_new_token();

@@ -53,6 +53,8 @@ file(GLOB UI_SOURCES ${COMPONENTS}/ui/*.c)
 add_library(ui STATIC ${UI_SOURCES} ${FONT_SOURCES})
 target_include_directories(ui PUBLIC ${COMPONENTS}/ui/include
                            PRIVATE ${COMPONENTS}/ui/fonts)
+# Short times for the tests.
+target_compile_definitions(ui PRIVATE UI_PIN_DELAY_MS=1500u UI_LOCK_AFTER_MS=4000u)
 target_link_libraries(ui PUBLIC ha config lvgl PRIVATE checked)
 
 add_executable(tdeck_sim main.c platform.c transport.c)

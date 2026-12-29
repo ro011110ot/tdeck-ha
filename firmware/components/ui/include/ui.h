@@ -58,12 +58,16 @@ typedef struct {
     /* Reads the language file of this code from the SD card -> ui_set_language(). Also
      * remembers the code for the next start. */
     void (*load_language)(const char *code);
+    /* Remembers the number of wrong PINs, so that a restart does not help. */
+    void (*save_pin_failures)(int count);
 } ui_platform_t;
 
 /* Before ui_create(): the language of the last start, the language files on the SD card and
  * layout.json. json may be NULL. Both return false if the file is not valid. */
 bool ui_set_language(const char *code, const char *json);
 void ui_add_language(const char *code);
+/* The saved number of wrong PINs. */
+void ui_set_pin_failures(int count);
 bool ui_load_layout(const char *json, char error[CONFIG_ERROR_SIZE]);
 
 /* Call everything with the UI lock held. Starts the setup if config is not complete. */

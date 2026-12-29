@@ -15,6 +15,7 @@
 #define KEY_CONFIG "config"
 #define KEY_FILE "file_crc"
 #define KEY_LANGUAGE "language"
+#define KEY_PIN_FAILURES "pin_failures"
 #define MAX_TEXT_BYTES (32 * 1024)
 #define LANGUAGE_FOLDER "languages"
 #define FOLDER BOARD_SD_PATH "/tdeck-ha/"
@@ -265,6 +266,28 @@ void settings_save_last_language(const char *code)
     nvs_handle_t nvs;
     if (strcmp(old, code) != 0 && nvs_open(NAMESPACE, NVS_READWRITE, &nvs) == ESP_OK) {
         ESP_ERROR_CHECK_WITHOUT_ABORT(nvs_set_str(nvs, KEY_LANGUAGE, code));
+        ESP_ERROR_CHECK_WITHOUT_ABORT(nvs_commit(nvs));
+        nvs_close(nvs);
+    }
+}
+
+int settings_pin_failures(void)
+{
+    uint8_t count = 0;
+    nvs_handle_t nvs;
+    if (nvs_open(NAMESPACE, NVS_READONLY, &nvs) == ESP_OK) {
+        nvs_get_u8(nvs, KEY_PIN_FAILURES, &count);
+        nvs_close(nvs);
+    }
+    return count;
+}
+
+void settings_save_pin_failures(int count)
+{
+    nvs_handle_t nvs;
+    if (nvs_open(NAMESPACE, NVS_READWRITE, &nvs) == ESP_OK) {
+        uint8_t stored = count > UINT8_MAX ? UINT8_MAX : (uint8_t)count;
+        ESP_ERROR_CHECK_WITHOUT_ABORT(nvs_set_u8(nvs, KEY_PIN_FAILURES, stored));
         ESP_ERROR_CHECK_WITHOUT_ABORT(nvs_commit(nvs));
         nvs_close(nvs);
     }

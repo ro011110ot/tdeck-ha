@@ -30,6 +30,7 @@
 #define REQUEST_CLEAN (1u << 2)
 #define REQUEST_RESET (1u << 3)
 #define REQUEST_LANGUAGE (1u << 4)
+#define REQUEST_PIN_FAILURES (1u << 5)
 
 static const char *TAG = "main";
 
@@ -37,6 +38,7 @@ static ha_client_t s_client;
 static TaskHandle_t s_main_task;
 static config_t s_settings; /* Protected by the UI lock. */
 static char s_language[CONFIG_LANGUAGE_SIZE]; /* Protected by the UI lock. */
+static int s_pin_failures; /* Protected by the UI lock. */
 static config_t s_scratch;  /* Only used by the main task, too large for the stack. */
 
 /* --- Called by the user interface with the lock --- */
@@ -74,6 +76,12 @@ static void load_language(const char *code)
     xTaskNotify(s_main_task, REQUEST_LANGUAGE, eSetBits);
 }
 
+static void save_pin_failures(int count)
+{
+    s_pin_failures = count;
+    xTaskNotify(s_main_task, REQUEST_PIN_FAILURES, eSetBits);
+}
+
 static const ui_platform_t s_platform = {
     .scan_wifi = network_scan_wifi,
     .find_servers = network_find_servers,
@@ -86,6 +94,7 @@ static const ui_platform_t s_platform = {
     .reset = reset,
     .set_brightness = set_brightness,
     .load_language = load_language,
+    .save_pin_failures = save_pin_failures,
 };
 
 /* --- Client callbacks --- */
@@ -203,6 +212,12 @@ static void handle_requests(uint32_t requests)
     if (requests & REQUEST_LANGUAGE) {
         load_language_now();
     }
+    if (requests & REQUEST_PIN_FAILURES) {
+        board_ui_lock();
+        int count = s_pin_failures;
+        board_ui_unlock();
+        settings_save_pin_failures(count);
+    }
     if (requests & REQUEST_RESET) {
         settings_reset();
         esp_restart();
@@ -289,6 +304,7 @@ void app_main(void)
     char layout_error[CONFIG_ERROR_SIZE] = "";
     board_ui_lock();
     load_look(layout_error);
+    ui_set_pin_failures(settings_pin_failures());
     ha_client_set_enabled(&s_client, false);
     ha_client_select_dashboard(&s_client,
                                s_settings.dashboard[0] ? s_settings.dashboard : NULL);

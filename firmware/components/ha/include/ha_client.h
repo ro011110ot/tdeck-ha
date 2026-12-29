@@ -9,6 +9,7 @@
 #include <stdint.h>
 
 #include "ha_dashboard.h"
+#include "ha_maintenance.h"
 #include "ha_translations.h"
 
 /* Larger messages must be dropped by the transport. */
@@ -31,6 +32,7 @@ typedef enum {
     HA_CHANGED_HISTORY = 1 << 5,
     HA_CHANGED_LANGUAGE = 1 << 6,     /* ha_client_t.language is known. */
     HA_CHANGED_TRANSLATIONS = 1 << 7,
+    HA_CHANGED_MAINTENANCE = 1 << 8,
 } ha_change_t;
 
 typedef struct {
@@ -73,7 +75,7 @@ typedef struct {
     size_t slot; /* Only for a history. */
 } ha_pending_t;
 
-typedef struct {
+struct ha_client {
     ha_client_config_t config;
     char *token;
 
@@ -93,6 +95,7 @@ typedef struct {
     char language[12]; /* Of the user, for example "de" or "pt-BR". Empty: unknown. */
     ha_translations_t translations;
     ha_history_t *histories[HA_MAX_HISTORIES]; /* NULL: not loaded. */
+    ha_maintenance_t *maintenance;
 
     /* Internal. */
     bool enabled;
@@ -107,7 +110,7 @@ typedef struct {
     uint32_t reload_ms; /* 0: no reload planned. */
     ha_pending_t pending[HA_MAX_PENDING];
     cJSON *areas, *registry, *devices;
-} ha_client_t;
+};
 
 void ha_client_init(ha_client_t *client, const ha_client_config_t *config,
                     const char *token);

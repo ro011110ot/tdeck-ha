@@ -13,8 +13,10 @@ SD card, NVS, trackball click, display timeout, reconnect after Wi-Fi loss, live
 switching. Third test the same day: long press, control pages, graphs, scrolling. After 5
 minutes 159 KB internal RAM (lowest 124) and 7.5 MB PSRAM were free. The compile time in
 the boot log is not updated by incremental builds, compare the ELF hash. A run of 7.5 hours
-(version `d63c9ff`, 27,062 s) kept these values constant. Not confirmed yet: removing
-secrets from the file, mDNS search, setup by keyboard, languages, layout file. Update this
+(version `d63c9ff`, 27,062 s) kept these values constant. Version
+`2962ef6` confirmed removing secrets from the file, German and English, and reconnecting after
+Wi-Fi loss. Not confirmed yet: mDNS search, setup by keyboard, layout file, a normal user's
+token, the maintenance area. Update this
 after each hardware test.
 
 `esp_websocket_client` 1.9.0 leaves the TLS fields of `WEBSOCKET_EVENT_ERROR` uninitialised.

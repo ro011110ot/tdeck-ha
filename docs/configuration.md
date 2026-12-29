@@ -19,8 +19,10 @@ The setup web page and the settings on the device change the same values.
 | `device.display_timeout` | Seconds until the display turns off, 0: never | 60 |
 | `maintenance.enabled` | Show the maintenance area | `false` |
 
-PIN, name, time zone, CA and the maintenance switch cannot be changed on the device
-yet, only with the file. The web page can also change PIN, CA and maintenance.
+Name, time zone and CA cannot be changed on the device, only with the file. The web page
+can also change the CA. PIN and maintenance switch are in the settings and in the
+maintenance area of the device. File and web page can set the first PIN, but they cannot
+replace an existing one unless the access token changes too.
 
 Missing fields keep their value. Unknown fields and wrong values are reported by name, and
 then nothing is imported.

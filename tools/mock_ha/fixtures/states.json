@@ -342,5 +342,26 @@
   },
   "c": "01",
   "lc": 1798000000.0
+ },
+ "update.core": {
+  "s": "on",
+  "a": {
+   "friendly_name": "Home Assistant Core",
+   "installed_version": "2026.12.3",
+   "latest_version": "2026.12.4",
+   "in_progress": false,
+   "update_percentage": null,
+   "supported_features": 13
+  }
+ },
+ "update.broker": {
+  "s": "off",
+  "a": {
+   "friendly_name": "Mosquitto broker",
+   "installed_version": "7.1",
+   "latest_version": "7.1",
+   "in_progress": false,
+   "supported_features": 1
+  }
  }
 }

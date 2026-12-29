@@ -235,6 +235,11 @@ void ui_pop_all_pages(void)
     }
 }
 
+lv_obj_t *ui_focus(void)
+{
+    return s_pages[s_top].focus;
+}
+
 lv_obj_t *ui_top_page(void)
 {
     return s_pages[s_top].root;
@@ -437,6 +442,14 @@ static void on_menu_settings(lv_event_t *event)
     }
 }
 
+static void on_menu_maintenance(lv_event_t *event)
+{
+    if (!ui_is_hold(event)) {
+        ui_pop_page();
+        ui_maintenance_open();
+    }
+}
+
 static bool same_path(const char *a, const char *b)
 {
     return a == b || (a && b && strcmp(a, b) == 0);
@@ -485,6 +498,9 @@ static void open_menu(void)
         }
     }
     ui_add_heading(page, tr("Device"));
+    if (ui_setup_config()->maintenance && ui_setup_is_done()) {
+        ui_add_row(page, "shield-home", tr("Maintenance"), on_menu_maintenance, NULL);
+    }
     ui_add_row(page, "cog", tr("Settings"), on_menu_settings, NULL);
     ui_set_focus(current);
 }
@@ -652,6 +668,9 @@ static void refresh(lv_timer_t *timer)
     if (changes & HA_CHANGED_HISTORY) {
         ui_charts_update();
     }
+    if (changes & (HA_CHANGED_MAINTENANCE | HA_CHANGED_STATE)) {
+        ui_maintenance_update();
+    }
     if (changes) {
         ui_setup_update();
         update_frame();
@@ -668,6 +687,7 @@ void ui_client_changed(unsigned what)
 
 void ui_key(ui_key_t key)
 {
+    lv_display_trigger_activity(NULL);
     lv_obj_t *focus = s_pages[s_top].focus;
     switch (key) {
     case UI_KEY_LEFT:
@@ -717,7 +737,8 @@ void ui_character(char character)
         {'m', UI_KEY_MENU},   {'n', UI_KEY_NEXT_VIEW}, {'p', UI_KEY_PREVIOUS_VIEW},
         {'h', UI_KEY_HOLD},
     };
-    if (ui_setup_character(character)) {
+    lv_display_trigger_activity(NULL);
+    if (ui_setup_character(character) || ui_maintenance_character(character)) {
         return;
     }
     for (size_t i = 0; i < sizeof(keys) / sizeof(keys[0]); i++) {
@@ -760,6 +781,7 @@ void ui_create(ha_client_t *client, const ui_platform_t *platform,
     ui_set_status(&(ui_status_t){.battery_percent = -1});
     ui_charts_create(client);
     ui_details_create(client);
+    ui_maintenance_create(client, platform);
     ui_setup_create(client, platform, config);
     update_frame();
     lv_timer_create(refresh, REFRESH_MS, NULL);

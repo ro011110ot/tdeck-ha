@@ -2,8 +2,8 @@
 
 Standalone firmware for the LilyGO T-Deck Plus to show and control Home Assistant.
 
-**Status:** in development. Setup, live dashboards, control pages and graphs were tested on a
-T-Deck Plus. Languages and the layout file were tested in the simulator only.
+**Status:** in development. Setup, live dashboards, control pages, graphs and languages were tested on a
+T-Deck Plus. The layout file and maintenance were tested in the simulator only.
 
 ## Setup
 
@@ -76,6 +76,27 @@ ninja -C sim/build && sim/build/test_ha
 sim/build/test_config docs/config.example.json
 cd tools/mock_ha && uv run pytest -n 3
 ```
+
+## Maintenance
+
+Off by default. Turn it on under Menu > Settings and choose a PIN with 4 to 8 digits. After
+three wrong attempts the next one has to wait 30 seconds, then twice as long each time, up
+to one hour. The area locks itself after two minutes without input. A forgotten PIN can only
+be removed with "Reset all settings".
+
+It shows version, updates, repairs and the last errors, and can check the configuration,
+reload YAML, create a backup, install updates, and restart apps, Home Assistant or the host.
+Only actions that your installation offers are shown. Everything that changes something asks
+first. The device **cannot turn a host on again** after shutting it down.
+
+| Token of | Dashboards | Overview | Errors and actions |
+| --- | --- | --- | --- |
+| a normal user (recommended) | yes | yes | no |
+| an administrator | yes | yes | yes |
+
+For maintenance create a separate administrator for the T-Deck, so that you can revoke its
+token alone. The PIN protects the menu, not the token: it is stored unencrypted, see
+[docs/adr/0003-secrets.md](docs/adr/0003-secrets.md).
 
 ## License
 

@@ -57,6 +57,18 @@
     "ei": "lock.front_door",
     "pl": "x",
     "di": "dev2"
+   },
+   {
+    "ei": "update.core",
+    "pl": "hassio",
+    "ec": 0,
+    "di": "dev2"
+   },
+   {
+    "ei": "update.broker",
+    "pl": "hassio",
+    "ec": 0,
+    "di": "dev2"
    }
   ]
  }

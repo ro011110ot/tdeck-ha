@@ -31,12 +31,15 @@ def simulate(
     card: Path | None = None,
     folder: Path | None = None,
     card_language: str | None = None,
+    pin: str | None = None,
+    pin_failures: int = 0,
 ) -> str:
     """Run the simulator with commands, and the scenario at the same time.
 
     With setup the device starts without settings. "{url}" in a command or in the file of
     the SD card (card) becomes the address of the mock. folder is the folder tdeck-ha of
-    the card. Returns the output.
+    the card. pin turns the maintenance area on, an empty one is not chosen yet.
+    Returns the output.
     """
 
     async def run() -> str:
@@ -56,6 +59,9 @@ def simulate(
             environment["SIM_CARD"] = str(folder)
         if card_language:
             environment["SIM_LANGUAGE"] = card_language
+        if pin is not None:
+            environment["SIM_PIN"] = pin
+            environment["SIM_PIN_FAILURES"] = str(pin_failures)
         process = await asyncio.create_subprocess_exec(
             SIMULATOR,
             *arguments,
