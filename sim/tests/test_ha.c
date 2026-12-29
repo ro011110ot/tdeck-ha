@@ -336,6 +336,39 @@ static void test_calls(void)
     teardown();
 }
 
+static void test_history(void)
+{
+    setup();
+    log_in();
+    char *ids[] = {"sensor.a", "sensor.b"};
+    ha_client_load_history(&s_client, 1, ids, 2, 1, 1700003600);
+    const ha_history_t *history = s_client.histories[1];
+    CHECK(history && history->loading && history->points == 12 && history->lines == 2);
+    const cJSON *request = sent("recorder/statistics_during_period");
+    CHECK(strcmp(cJSON_GetObjectItem(request, "start_time")->valuestring,
+                 "2023-11-14T22:13:20Z") == 0);
+    /* Values before the range, in the first and last part, and one without a mean. */
+    answer("recorder/statistics_during_period",
+           "\"type\":\"result\",\"success\":true,\"result\":{\"sensor.a\":["
+           "{\"start\":1699999999000,\"mean\":9},{\"start\":1700000000000,\"mean\":1},"
+           "{\"start\":1700000100000,\"mean\":3},{\"start\":1700000300000,\"mean\":null},"
+           "{\"start\":1700003599000,\"mean\":5},{\"start\":1700003600000,\"mean\":7}]}");
+    CHECK(!history->loading && history->done);
+    CHECK(history->values[0][0] == 2 && isnan(history->values[0][1]));
+    CHECK(history->values[0][11] == 5 && isnan(history->values[1][0]));
+
+    /* An answer for a history that was dropped is ignored. */
+    ha_client_load_history(&s_client, 1, ids, 1, 24, 1700003600);
+    ha_client_drop_history(&s_client, 1);
+    answer("recorder/statistics_during_period", OK("{}"));
+    CHECK(!s_client.histories[1]);
+    ha_client_load_history(&s_client, 0, ids, 1, 168, 1700003600);
+    CHECK(s_client.histories[0]->points == HA_HISTORY_POINTS);
+    ha_client_closed(&s_client);
+    CHECK(!s_client.histories[0]->loading && !s_client.histories[0]->done);
+    teardown();
+}
+
 /* --- Dashboard parser --- */
 
 static ha_dashboard_t parse(const char *text)
@@ -486,6 +519,7 @@ int main(void)
     test_starting_home_assistant();
     test_bad_messages();
     test_calls();
+    test_history();
     test_card_mapping();
     test_actions();
     test_strategies_and_empty();

@@ -35,6 +35,15 @@
    "mode": "storage",
    "require_admin": false,
    "show_in_sidebar": true
+  },
+  {
+   "id": "dashboard-controls",
+   "url_path": "dashboard-controls",
+   "title": "Steuerung",
+   "icon": null,
+   "mode": "storage",
+   "require_admin": false,
+   "show_in_sidebar": true
   }
  ],
  "configs": {
@@ -336,6 +345,32 @@
    "strategy": {
     "type": "map"
    }
+  },
+  "dashboard-controls": {
+   "views": [
+    {
+     "title": "Steuerung",
+     "path": "controls",
+     "cards": [
+      {
+       "type": "entities",
+       "entities": [
+        "light.strip",
+        "cover.blind",
+        "media_player.radio",
+        "climate.living_room",
+        "climate.bedroom",
+        "fan.ceiling",
+        "input_number.limit",
+        "input_select.mode",
+        "input_datetime.holiday",
+        "input_datetime.monday_start",
+        "scene.movie"
+       ]
+      }
+     ]
+    }
+   ]
   }
  }
 }

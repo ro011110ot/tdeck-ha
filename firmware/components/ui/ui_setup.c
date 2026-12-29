@@ -87,9 +87,8 @@ static void on_text_submit(lv_event_t *event)
     }
 }
 
-static void open_text(const char *title, const char *hint, const char *initial,
-                      size_t limit, const char *(*accept)(const char *text),
-                      void (*next)(void))
+void ui_open_text(const char *title, const char *hint, const char *initial, size_t limit,
+                  const char *(*accept)(const char *text), void (*next)(void))
 {
     lv_obj_t *page = ui_push_page(on_text_closed);
     if (!page) {
@@ -282,7 +281,7 @@ static const char *accept_token(const char *text)
 
 static void open_token(void)
 {
-    open_text("Access token", "Home Assistant: Profile, Security, Long-lived access tokens. "
+    ui_open_text("Access token", "Home Assistant: Profile, Security, Long-lived access tokens. "
                               "Best use a normal user without admin rights.",
               s_draft.token, sizeof(s_draft.token) - 1, accept_token, open_test);
 }
@@ -299,7 +298,7 @@ static const char *accept_url(const char *text)
 static void on_manual_url(lv_event_t *event)
 {
     if (!ui_is_hold(event)) {
-        open_text("Address of Home Assistant", "The same address as in the browser",
+        ui_open_text("Address of Home Assistant", "The same address as in the browser",
                   s_draft.url[0] ? s_draft.url : "https://", sizeof(s_draft.url) - 1,
                   accept_url, open_token);
     }
@@ -389,7 +388,7 @@ static void open_password(void)
 {
     char title[64];
     snprintf(title, sizeof(title), "Password for %s", s_draft.wifi_ssid);
-    open_text(title, "Leave it empty for an open network", "",
+    ui_open_text(title, "Leave it empty for an open network", "",
               sizeof(s_draft.wifi_password) - 1, accept_password, open_server);
 }
 
@@ -405,7 +404,7 @@ static const char *accept_ssid(const char *text)
 static void on_other_network(lv_event_t *event)
 {
     if (!ui_is_hold(event)) {
-        open_text("Name of the network", "Upper and lower case matter", "",
+        ui_open_text("Name of the network", "Upper and lower case matter", "",
                   sizeof(s_draft.wifi_ssid) - 1, accept_ssid, open_password);
     }
 }

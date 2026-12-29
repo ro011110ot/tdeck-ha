@@ -16,7 +16,8 @@ sources. Setup, dashboards and switching were device tested 2026-12-29.
   `lvgl_port_unlock()`. LVGL event callbacks already hold the lock. Never block in them.
 - UI code includes no ESP-IDF headers, so the same files build in the simulator.
 - Everything must work by touch **and** by trackball and keyboard. Create
-  everything that can be activated with `ui_target()`.
+  everything that can be activated with `ui_target()`. Targets marked with
+  `ui_make_adjustable()` get left and right as `LV_EVENT_KEY`; Enter types the value.
 - UI strings are English; entity names and states from HA can contain umlauts.
 - Delete screens that are left; keep only the visible view alive.
 

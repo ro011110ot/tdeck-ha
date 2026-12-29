@@ -3,7 +3,7 @@
 Standalone firmware for the LilyGO T-Deck Plus to show and control Home Assistant.
 
 **Status:** in development. Setup, live dashboards and simple switching were tested on a
-T-Deck Plus.
+T-Deck Plus. Control pages and graphs were tested in the simulator only.
 
 ## Setup
 
@@ -21,6 +21,7 @@ Change or delete the settings later in the menu under Settings.
 | Input | Action |
 | --- | --- |
 | Trackball, Enter | Move, activate |
+| Left, right on a value | Decrease, increase. Enter types the value |
 | Hold the trackball, `h` | Hold action or details |
 | Backspace | Back |
 | `m`, `n`, `p` | Menu, next view, previous view |
@@ -29,6 +30,8 @@ Change or delete the settings later in the menu under Settings.
 
 - The token is stored unencrypted, see [ADR 0003](docs/adr/0003-secrets.md).
 - Certificates are checked against known authorities or your own CA, but not for expiry.
+- Graphs need long-term statistics, so only sensors with a `state_class` have lines.
+  At most 8 graphs per view and 4 lines per graph.
 - Only one language: English. Names and values come from Home Assistant.
 
 ## Build

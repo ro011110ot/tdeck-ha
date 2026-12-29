@@ -10,6 +10,9 @@
 #define ROW_HEIGHT 34
 #define BADGE_HEIGHT 26
 #define GRAPH_LINE_HEIGHT 18
+#define GRAPH_CHART_HEIGHT 72
+#define TREND_WIDTH 48
+#define MAX_CHARTS 8 /* Leaves some for the pages above the view. */
 #define GAUGE_STEPS 1000
 
 typedef struct {
@@ -24,6 +27,7 @@ typedef struct {
 static const ha_client_t *s_client;
 static cell_t *s_cells;
 static size_t s_count;
+static int s_chart_count;
 
 static void set_text(lv_obj_t *label, const char *text)
 {
@@ -85,7 +89,7 @@ static void on_item(lv_event_t *event)
     if (action->type != HA_ACTION_DEFAULT) {
         ui_run_action(action, item->entity, name);
     } else if (item->type == HA_ITEM_GRAPH) {
-        ui_show_details(item->entity_count ? item->entities[0] : NULL, NULL);
+        ui_show_graph(item->entities, item->entity_count, item->hours);
     } else if (!hold && toggles_by_default(item)) {
         ui_run_toggle(item->entity, name);
     } else if (item->entity) {
@@ -103,13 +107,32 @@ static lv_obj_t *add_label(lv_obj_t *box, const lv_font_t *font, lv_color_t colo
     return label;
 }
 
+static lv_obj_t *add_chart(cell_t *cell, char *const *ids, size_t count, bool small)
+{
+    lv_obj_t *chart = s_chart_count < MAX_CHARTS
+                          ? ui_add_chart(cell->box, ids, count, cell->item->hours, small)
+                          : NULL;
+    s_chart_count += chart != NULL;
+    return chart;
+}
+
 static void build_tile(cell_t *cell, lv_obj_t *page)
 {
     cell->box = ui_target(page, HALF_WIDTH, TILE_HEIGHT, on_item, cell);
     cell->icon = ui_label(cell->box, &font_icon_24, COLOR_DIM);
     lv_obj_align(cell->icon, LV_ALIGN_LEFT_MID, 6, 0);
     cell->name = add_label(cell->box, &font_text_14, COLOR_TEXT, 36, 5, HALF_WIDTH - 40);
-    cell->value = add_label(cell->box, &font_text_12, COLOR_DIM, 36, 25, HALF_WIDTH - 40);
+    lv_obj_t *chart = NULL;
+    if (cell->item->hours > 0 && cell->item->entity) {
+        chart = add_chart(cell, &cell->item->entity, 1, true);
+    }
+    int32_t width = HALF_WIDTH - 40;
+    if (chart) {
+        lv_obj_set_pos(chart, HALF_WIDTH - TREND_WIDTH - 5, 22);
+        lv_obj_set_size(chart, TREND_WIDTH, 20);
+        width -= TREND_WIDTH + 2;
+    }
+    cell->value = add_label(cell->box, &font_text_12, COLOR_DIM, 36, 25, width);
 }
 
 static void build_row(cell_t *cell, lv_obj_t *page)
@@ -170,12 +193,20 @@ static void build_graph(cell_t *cell, lv_obj_t *page)
 {
     int32_t lines = (int32_t)cell->item->entity_count;
     cell->box = ui_target(page, FULL_WIDTH, 10 + lines * GRAPH_LINE_HEIGHT, on_item, cell);
+    lv_obj_t *chart = add_chart(cell, cell->item->entities, cell->item->entity_count, false);
+    int32_t top = 5;
+    if (chart) {
+        lv_obj_set_size(chart, FULL_WIDTH, GRAPH_CHART_HEIGHT);
+        top += GRAPH_CHART_HEIGHT;
+        lv_obj_set_height(cell->box, top + lines * GRAPH_LINE_HEIGHT + 5);
+    }
     cell->value = ui_box(cell->box);
     lv_obj_set_size(cell->value, FULL_WIDTH, lines * GRAPH_LINE_HEIGHT);
-    lv_obj_set_pos(cell->value, 0, 5);
+    lv_obj_set_pos(cell->value, 0, top);
     for (int32_t i = 0; i < lines; i++) {
         int32_t y = i * GRAPH_LINE_HEIGHT;
-        add_label(cell->value, &font_text_12, COLOR_DIM, 8, y, 200);
+        lv_color_t color = chart ? ui_chart_color((size_t)i) : COLOR_DIM;
+        add_label(cell->value, &font_text_12, color, 8, y, 200);
         lv_obj_t *value =
             add_label(cell->value, &font_text_12, COLOR_TEXT, 212, y, FULL_WIDTH - 220);
         lv_obj_set_style_text_align(value, LV_TEXT_ALIGN_RIGHT, 0);
@@ -305,6 +336,7 @@ void ui_view_build(lv_obj_t *page, const ha_client_t *client)
     free(s_cells);
     s_cells = NULL;
     s_count = 0;
+    s_chart_count = 0;
     s_client = client;
     const ha_view_t *view = ha_client_view(client);
     if (!view || view->count == 0) {

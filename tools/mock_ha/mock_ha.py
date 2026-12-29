@@ -7,7 +7,10 @@ The access token is "mock-token". Service calls change the mock states and are p
 import argparse
 import asyncio
 import json
+import math
+import time
 from copy import deepcopy
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -33,6 +36,62 @@ def large_config(size: int) -> Json:
     return {"views": [{"title": "Large", "cards": cards}]}
 
 
+def statistics(states: Json, message: Json) -> Json:
+    """Return smooth curves for all requested sensors that have a state class."""
+    assert message["types"] == ["mean"]
+    step = {"5minute": 300, "hour": 3600}[message["period"]]
+    start = datetime.fromisoformat(message["start_time"]).timestamp()
+    first = math.ceil(start / step) * step
+    result = {}
+    for entity_id in message["statistic_ids"]:
+        entity = states.get(entity_id)
+        if not entity or "state_class" not in entity["a"]:
+            continue
+        value = float(entity["s"])
+        result[entity_id] = [
+            {
+                "start": t * 1000,
+                "end": (t + step) * 1000,
+                "mean": value * (1 + 0.2 * math.sin((t - first) / 9000)),
+            }
+            for t in range(first, int(time.time()) - step, step)
+        ]
+    return result
+
+
+def changes(service: str, data: Json) -> tuple[str | None, Json]:
+    """Return the new state (None: unchanged) and the new attributes."""
+    match service:
+        case "light.turn_on":
+            new = {k: v for k, v in data.items() if k != "brightness_pct"}
+            if "brightness_pct" in data:
+                new["brightness"] = round(data["brightness_pct"] * 2.55)
+            return "on" if data.get("brightness_pct") != 0 else "off", new
+        case "climate.set_temperature":
+            return None, data
+        case "climate.set_hvac_mode":
+            return data["hvac_mode"], {}
+        case "climate.set_preset_mode" | "fan.set_percentage":
+            return None, data
+        case "cover.set_cover_position":
+            return None, {"current_position": data["position"]}
+        case "cover.open_cover":
+            return "open", {"current_position": 100}
+        case "cover.close_cover":
+            return "closed", {"current_position": 0}
+        case "media_player.volume_set":
+            return None, data
+        case "media_player.select_source":
+            return None, {"source": data["source"]}
+        case "input_number.set_value":
+            return str(data["value"]), {}
+        case "input_select.select_option":
+            return data["option"], {}
+        case "input_datetime.set_datetime":
+            return next(iter(data.values())), {}
+    return None, {}
+
+
 class MockHomeAssistant:
     """State and behaviour of the mock."""
 
@@ -41,6 +100,7 @@ class MockHomeAssistant:
         self.dashboards: Json = load("dashboards")
         self.registry: Json = load("registry")
         self.calls: list[Json] = []
+        self.statistics_requests: list[Json] = []
         self.logins = 0
         self.starting = False  # Dashboards are not loaded yet.
         self.silent = False  # Accepts messages, but never answers.
@@ -146,6 +206,9 @@ class MockHomeAssistant:
             if service in self.rejected_services:
                 await self._error(socket, message, "unauthorized", "Unauthorized")
                 return
+        elif kind == "recorder/statistics_during_period":
+            self.statistics_requests.append(message)
+            result = statistics(self.states, message)
         elif kind != "subscribe_entities":
             await self._error(socket, message, "unknown_command", "Unknown command.")
             return
@@ -176,8 +239,11 @@ class MockHomeAssistant:
             "lock": "locked",
             "unlock": "unlocked",
         }.get(message["service"])
-        if new:
-            await self.set_state(entity_id, new)
+        service = f"{message['domain']}.{message['service']}"
+        state, attributes = changes(service, message.get("service_data") or {})
+        new = state or new
+        if new or attributes:
+            await self.set_state(entity_id, new or old, **attributes)
 
 
 async def _run(port: int) -> None:

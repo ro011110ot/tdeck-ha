@@ -519,3 +519,221 @@ def test_display_settings_are_saved() -> None:
         "key enter",
     )
     assert "dashboard=dashboard-week brightness=16 timeout=120" in output
+
+
+def open_control(row: int) -> list[str]:
+    """Return commands that open one row of the dashboard with all controls."""
+    return ["see LED-Streifen", *["key down"] * (row + 1), "key hold", "see Back"]
+
+
+def call_data(mock: MockHomeAssistant) -> list[tuple[str, dict]]:
+    """Return service and data of all calls."""
+    return [
+        (name, call.get("service_data") or {})
+        for name, call in zip(services(mock), mock.calls, strict=True)
+    ]
+
+
+CONTROLS = {
+    "light": (
+        0,
+        ["key down", "key right", "key right", "see Brightness: 60 %", "wait 900"],
+        [("light.turn_on", {"brightness_pct": 60})],
+    ),
+    "white": (
+        0,
+        ["key down", "key down", "key enter", "type 3000\r", "see White: 3000 K"],
+        [("light.turn_on", {"color_temp_kelvin": 3000})],
+    ),
+    "color": (
+        0,
+        [*["key down"] * 3, "key right", "key enter", "wait 200"],
+        [("light.turn_on", {"hs_color": [0, 100]})],
+    ),
+    "cover": (
+        1,
+        ["key right", "key right", "key enter", "see Position: 0 %"],
+        [("cover.close_cover", {})],
+    ),
+    "media": (
+        2,
+        ["key right", "key enter", "key down", "key down", "key left", "wait 900"],
+        [
+            ("media_player.media_play_pause", {}),
+            ("media_player.volume_set", {"volume_level": 0.3}),
+        ],
+    ),
+    "climate": (
+        3,
+        ["see Target: 21.5°", "key right", "see Target: 22°", "wait 900"],
+        [("climate.set_temperature", {"temperature": 22})],
+    ),
+    "climate_range": (
+        4,
+        ["see 23° / 19-25°", "key right", "key down", "key left", "wait 900"],
+        [
+            (
+                "climate.set_temperature",
+                {"target_temp_low": 20, "target_temp_high": 24},
+            )
+        ],
+    ),
+    "climate_mode": (
+        4,
+        ["key down", "key down", "see Mode: Heat cool", "key enter", "key up"]
+        + ["key enter", "see Mode: Off"],
+        [("climate.set_hvac_mode", {"hvac_mode": "off"})],
+    ),
+    "fan": (
+        5,
+        ["key down", "key right", "see Speed: 75 %", "wait 900"],
+        [("fan.set_percentage", {"percentage": 75})],
+    ),
+    "number": (
+        6,
+        ["key enter", "type 60\r", "see from 0 to 50", *["type \b"] * 2, "type 7.5\r"],
+        [("input_number.set_value", {"value": 7.5})],
+    ),
+    "select": (
+        7,
+        ["see Option: Tag", "key enter", "key down", "key enter", "see Option: Nacht"],
+        [("input_select.select_option", {"option": "Nacht"})],
+    ),
+    "date_time": (
+        8,
+        ["key right", "see Fri 01.01.2027", "key down", "key left", "wait 900"],
+        [("input_datetime.set_datetime", {"datetime": "2027-01-01 07:00:00"})],
+    ),
+    "time": (
+        9,
+        ["key enter", "type 25:00\r", "see like 06:30", *["type \b"] * 5]
+        + ["type 7:45\r", "see Hour: 07", "see Minute: 45"],
+        [("input_datetime.set_datetime", {"time": "07:45:00"})],
+    ),
+    "scene": (10, ["key enter", "wait 200"], [("scene.turn_on", {})]),
+}
+
+
+@pytest.mark.parametrize("name", CONTROLS)
+def test_control(name: str) -> None:
+    mock = MockHomeAssistant()
+    row, commands, expected = CONTROLS[name]
+    simulate(
+        mock,
+        "dashboard-controls",
+        *open_control(row),
+        f"shot control_{name}.ppm",
+        *commands,
+        "wait 1000",
+        "key back",
+        "wait 200",
+    )
+    assert call_data(mock) == expected
+
+
+def test_control_by_touch() -> None:
+    mock = MockHomeAssistant()
+    # Brightness: plus, then the middle of the bar. After that a colour.
+    simulate(
+        mock,
+        "dashboard-controls",
+        *open_control(0),
+        "touch 300 150",
+        "see Brightness: 55 %",
+        "wait 900",
+        "touch 160 150",
+        "see Brightness: 50 %",
+        "wait 900",
+        "shot control_touch.ppm",
+    )
+    assert call_data(mock) == [
+        ("light.turn_on", {"brightness_pct": 55}),
+        ("light.turn_on", {"brightness_pct": 50}),
+    ]
+
+
+def test_last_change_is_sent_when_the_page_is_closed() -> None:
+    mock = MockHomeAssistant()
+    simulate(
+        mock,
+        "dashboard-controls",
+        *open_control(3),
+        "key right",
+        "key back",
+        "wait 300",
+    )
+    assert call_data(mock) == [("climate.set_temperature", {"temperature": 22})]
+
+
+def test_refused_value_is_taken_back() -> None:
+    mock = MockHomeAssistant()
+    mock.rejected_services = {"climate.set_temperature"}
+    simulate(
+        mock,
+        "dashboard-controls",
+        *open_control(3),
+        "key right",
+        "see Target: 22°",
+        "see Not allowed",
+        "wait 3200",
+        "see Target: 21.5°",
+    )
+
+
+def test_graphs() -> None:
+    mock = MockHomeAssistant()
+    simulate(
+        mock,
+        "dashboard-rooms",
+        "see Deckenlicht",
+        *["key down"] * 9,
+        "wait 300",
+        "shot graph_card.ppm",
+        "key enter",
+        "see Last 24 hours",
+        "wait 300",
+        "shot graph_page.ppm",
+        "key back",
+    )
+    requested = [r["statistic_ids"] for r in mock.statistics_requests]
+    assert requested == [["sensor.temperature", "sensor.humidity"]] * 2
+
+
+def test_trend_and_sensor_without_history() -> None:
+    mock = MockHomeAssistant()
+    del mock.states["sensor.cpu"]["a"]["state_class"]
+    simulate(
+        mock,
+        "dashboard-system",
+        "see 23.4 %",
+        "wait 300",
+        "shot trend.ppm",
+        "key down",
+        "key enter",
+        "see No history available",
+        "shot no_history.ppm",
+    )
+    assert [r["statistic_ids"] for r in mock.statistics_requests] == [
+        ["sensor.download"],
+        ["sensor.cpu"],
+    ]
+
+
+def test_graph_is_loaded_again_after_a_restart() -> None:
+    mock = MockHomeAssistant()
+
+    async def scenario(mock: MockHomeAssistant) -> None:
+        await asyncio.sleep(1.5)
+        await mock.stop()
+        await asyncio.sleep(1)
+        await mock.start()
+
+    simulate(
+        mock,
+        "dashboard-system",
+        "see 23.4 %",
+        "wait 6000",
+        "see 23.4 %",
+        scenario=scenario,
+    )
+    assert len(mock.statistics_requests) == 2

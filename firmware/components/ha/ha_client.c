@@ -1,6 +1,8 @@
 #include "ha_client.h"
 
+#include <math.h>
 #include <stdio.h>
+#include <time.h>
 
 #include "ha_util.h"
 
@@ -10,6 +12,8 @@
 #define PING_AFTER_MS 25000
 #define PONG_TIMEOUT_MS 10000
 #define RELOAD_DELAY_MS 5000
+#define HISTORY_FINE_HOURS 72
+#define HISTORY_MAX_HOURS 168
 
 enum {
     REQUEST_DASHBOARDS = 1,
@@ -20,6 +24,7 @@ enum {
     REQUEST_REGISTRY,
     REQUEST_DEVICES,
     REQUEST_PING,
+    REQUEST_HISTORY,
 };
 
 static const char *text(const cJSON *object, const char *key)
@@ -70,7 +75,7 @@ static uint32_t request(ha_client_t *client, int kind, const char *type, cJSON *
     for (size_t i = 0; client->state == HA_ONLINE && i < HA_MAX_PENDING; i++) {
         if (client->pending[i].id == 0) {
             id = ++client->next_id;
-            client->pending[i] = (ha_pending_t){id, kind};
+            client->pending[i] = (ha_pending_t){.id = id, .kind = kind};
             cJSON_AddNumberToObject(message, "id", id);
             cJSON_AddStringToObject(message, "type", type);
             send_json(client, message);
@@ -241,13 +246,50 @@ static void on_dashboards(ha_client_t *client, const cJSON *result)
     changed(client, HA_CHANGED_DASHBOARD_LIST);
 }
 
+static void on_history(ha_client_t *client, size_t slot, const cJSON *result)
+{
+    ha_history_t *history = client->histories[slot];
+    if (!history) {
+        return;
+    }
+    history->loading = false;
+    history->done = true;
+    for (size_t line = 0; line < history->lines; line++) {
+        int counts[HA_HISTORY_POINTS] = {0};
+        float *values = history->values[line];
+        const cJSON *item;
+        /* Sensors without statistics are missing in the result. */
+        cJSON_ArrayForEach(item,
+                           cJSON_GetObjectItemCaseSensitive(result, history->ids[line])) {
+            const cJSON *start = cJSON_GetObjectItemCaseSensitive(item, "start");
+            const cJSON *mean = cJSON_GetObjectItemCaseSensitive(item, "mean");
+            if (!cJSON_IsNumber(start) || !cJSON_IsNumber(mean)) {
+                continue;
+            }
+            double position = (start->valuedouble / 1000 - (double)history->start_s) *
+                              (double)history->points / (double)history->length_s;
+            if (position < 0 || position >= (double)history->points) {
+                continue;
+            }
+            size_t i = (size_t)position;
+            float value = (float)mean->valuedouble;
+            values[i] = counts[i] ? values[i] + (value - values[i]) / (float)(counts[i] + 1)
+                                  : value;
+            counts[i]++;
+        }
+    }
+    changed(client, HA_CHANGED_HISTORY);
+}
+
 static void on_result(ha_client_t *client, const cJSON *message)
 {
     const cJSON *id = cJSON_GetObjectItemCaseSensitive(message, "id");
     int kind = 0;
+    size_t slot = 0;
     for (size_t i = 0; cJSON_IsNumber(id) && i < HA_MAX_PENDING; i++) {
         if (client->pending[i].id != 0 && client->pending[i].id == id->valuedouble) {
             kind = client->pending[i].kind;
+            slot = client->pending[i].slot;
             client->pending[i] = (ha_pending_t){0};
         }
     }
@@ -272,6 +314,9 @@ static void on_result(ha_client_t *client, const cJSON *message)
     case REQUEST_REGISTRY:
     case REQUEST_DEVICES:
         on_registry(client, kind, ok ? result : NULL);
+        break;
+    case REQUEST_HISTORY:
+        on_history(client, slot, ok ? result : NULL);
         break;
     case REQUEST_SUBSCRIBE:
         if (!ok) {
@@ -372,6 +417,9 @@ void ha_client_free(ha_client_t *client)
     drop_registries(client);
     ha_dashboard_clear(&client->dashboard);
     ha_entities_clear(&client->entities);
+    for (size_t i = 0; i < HA_MAX_HISTORIES; i++) {
+        ha_client_drop_history(client, i);
+    }
     *client = (ha_client_t){0};
 }
 
@@ -387,6 +435,11 @@ static void disconnected(ha_client_t *client)
     client->reload_ms = 0;
     client->subscription = 0;
     memset(client->pending, 0, sizeof(client->pending));
+    for (size_t i = 0; i < HA_MAX_HISTORIES; i++) {
+        if (client->histories[i]) {
+            client->histories[i]->loading = false;
+        }
+    }
     client->deadline_ms = client->now_ms + client->backoff_ms;
     client->backoff_ms = client->backoff_ms * 2 > BACKOFF_MAX_MS
                              ? BACKOFF_MAX_MS
@@ -571,6 +624,80 @@ bool ha_client_call(ha_client_t *client, const char *service, const cJSON *data,
     return true;
 }
 
+bool ha_client_call_entity(ha_client_t *client, const char *service, const char *id,
+                           cJSON *data)
+{
+    cJSON *target = cJSON_CreateObject();
+    cJSON_AddStringToObject(target, "entity_id", id);
+    bool sent = ha_client_call(client, service, data, target);
+    cJSON_Delete(target);
+    cJSON_Delete(data);
+    return sent;
+}
+
+void ha_client_drop_history(ha_client_t *client, size_t slot)
+{
+    for (size_t i = 0; i < HA_MAX_PENDING; i++) {
+        if (client->pending[i].kind == REQUEST_HISTORY && client->pending[i].slot == slot) {
+            client->pending[i] = (ha_pending_t){0};
+        }
+    }
+    ha_history_t *history = client->histories[slot];
+    for (size_t i = 0; history && i < history->lines; i++) {
+        free(history->ids[i]);
+    }
+    cJSON_free(history);
+    client->histories[slot] = NULL;
+}
+
+void ha_client_load_history(ha_client_t *client, size_t slot, char *const *ids,
+                            size_t count, unsigned hours, int64_t now_s)
+{
+    ha_client_drop_history(client, slot);
+    /* On the device cJSON takes its memory from the large external RAM. */
+    ha_history_t *history = cJSON_malloc(sizeof(*history));
+    if (!history) {
+        return;
+    }
+    *history = (ha_history_t){0};
+    client->histories[slot] = history;
+    hours = hours < 1 ? 1 : hours > HISTORY_MAX_HOURS ? HISTORY_MAX_HOURS : hours;
+    /* Home Assistant keeps one value per 5 minutes for some days, then one per hour. */
+    bool fine = hours <= HISTORY_FINE_HOURS;
+    size_t points = fine ? hours * 12 : hours;
+    history->points = points < HA_HISTORY_POINTS ? points : HA_HISTORY_POINTS;
+    history->lines = count < HA_HISTORY_LINES ? count : HA_HISTORY_LINES;
+    history->length_s = hours * 3600LL;
+    history->start_s = now_s - history->length_s;
+
+    cJSON *message = cJSON_CreateObject();
+    cJSON *list = cJSON_AddArrayToObject(message, "statistic_ids");
+    for (size_t i = 0; i < history->lines; i++) {
+        history->ids[i] = ha_strdup(ids[i]);
+        cJSON_AddItemToArray(list, cJSON_CreateString(ids[i]));
+        for (size_t k = 0; k < HA_HISTORY_POINTS; k++) {
+            history->values[i][k] = NAN;
+        }
+    }
+    char start[32];
+    struct tm utc;
+    time_t start_s = (time_t)history->start_s;
+    gmtime_r(&start_s, &utc);
+    strftime(start, sizeof(start), "%Y-%m-%dT%H:%M:%SZ", &utc);
+    cJSON_AddStringToObject(message, "start_time", start);
+    cJSON_AddStringToObject(message, "period", fine ? "5minute" : "hour");
+    cJSON_AddItemToArray(cJSON_AddArrayToObject(message, "types"),
+                         cJSON_CreateString("mean"));
+    uint32_t id =
+        request(client, REQUEST_HISTORY, "recorder/statistics_during_period", message);
+    for (size_t i = 0; id && i < HA_MAX_PENDING; i++) {
+        if (client->pending[i].id == id) {
+            client->pending[i].slot = slot;
+            history->loading = true;
+        }
+    }
+}
+
 bool ha_can_toggle(const char *id)
 {
     static const char *const domains[] = {"light", "switch", "input_boolean", "fan",
@@ -602,11 +729,7 @@ bool ha_client_toggle(ha_client_t *client, const char *id)
     } else {
         snprintf(service, sizeof(service), "%.*s.toggle", (int)strcspn(id, "."), id);
     }
-    cJSON *target = cJSON_CreateObject();
-    cJSON_AddStringToObject(target, "entity_id", id);
-    bool sent = ha_client_call(client, service, NULL, target);
-    cJSON_Delete(target);
-    return sent;
+    return ha_client_call_entity(client, service, id, NULL);
 }
 
 bool ha_client_perform(ha_client_t *client, const ha_action_t *action)

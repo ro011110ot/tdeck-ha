@@ -10,7 +10,9 @@
 
 #define REFRESH_MS 30
 #define TOAST_MS 4000
-#define TARGET_BIT 0 /* User flag of objects that can be focused. */
+/* User flags of objects. */
+#define TARGET_BIT 0     /* Can be focused. */
+#define ADJUSTABLE_BIT 1 /* Left and right change the value. */
 #define MAX_PAGES 12
 
 static ha_client_t *s_client;
@@ -30,12 +32,6 @@ static struct {
     void (*on_close)(void);
 } s_pages[MAX_PAGES];
 static int s_top;
-
-static struct {
-    char *entity;
-    char *name;
-    lv_obj_t *page, *value, *icon;
-} s_details;
 
 /* --- Building blocks --- */
 
@@ -84,6 +80,11 @@ lv_obj_t *ui_target(lv_obj_t *parent, int32_t width, int32_t height,
     lv_obj_add_event_cb(target, callback, LV_EVENT_LONG_PRESSED, user_data);
     lv_obj_add_event_cb(target, on_target_deleted, LV_EVENT_DELETE, NULL);
     return target;
+}
+
+void ui_make_adjustable(lv_obj_t *target)
+{
+    lv_obj_set_user_flag(target, ADJUSTABLE_BIT, true);
 }
 
 bool ui_is_hold(lv_event_t *event)
@@ -218,9 +219,6 @@ void ui_pop_page(void)
         /* Usually called by a child of this page, so do not delete it right now. */
         lv_obj_set_hidden(s_pages[s_top].root, true);
         lv_obj_delete_async(s_pages[s_top].root);
-        if (s_details.page == s_pages[s_top].root) {
-            s_details.page = NULL;
-        }
         void (*on_close)(void) = s_pages[s_top].on_close;
         s_pages[s_top].root = s_pages[s_top].focus = NULL;
         s_top--;
@@ -409,74 +407,6 @@ void ui_run_action(const ha_action_t *action, const char *entity_id, const char 
     } else {
         run_now(action, entity_id);
     }
-}
-
-/* --- Details --- */
-
-static void on_details_toggle(lv_event_t *event)
-{
-    if (!ui_is_hold(event)) {
-        ui_run_toggle(s_details.entity, s_details.name);
-    }
-}
-
-static void update_details(void)
-{
-    if (!s_details.page) {
-        return;
-    }
-    char text[96];
-    const ha_entity_t *entity = ha_entities_find(&s_client->entities, s_details.entity);
-    ui_state_text(entity, text, sizeof(text));
-    lv_label_set_text(s_details.value, text);
-    lv_label_set_text(s_details.icon,
-                      ui_icon(ui_entity_icon(entity, s_details.entity)));
-    lv_obj_set_style_text_color(s_details.icon,
-                                ui_is_active(entity) ? COLOR_ACTIVE : COLOR_DIM, 0);
-}
-
-static void on_back(lv_event_t *event)
-{
-    if (!ui_is_hold(event)) {
-        ui_pop_page();
-    }
-}
-
-void ui_show_details(const char *entity_id, const char *name)
-{
-    if (!entity_id) {
-        return;
-    }
-    char *copy = strdup(entity_id);
-    const ha_entity_t *entity = ha_entities_find(&s_client->entities, entity_id);
-    lv_obj_t *page = ui_push_page(NULL);
-    if (!page || !copy) {
-        free(copy);
-        return;
-    }
-    free(s_details.entity);
-    s_details.entity = copy;
-    name = strdup(name ? name : ui_entity_name(entity, copy));
-    free(s_details.name);
-    s_details.name = (char *)name;
-    s_details.page = page;
-    ui_add_heading(page, name ? name : copy);
-    lv_obj_t *box = ui_box(page);
-    lv_obj_set_size(box, FULL_WIDTH, 44);
-    s_details.icon = ui_label(box, &font_icon_24, COLOR_DIM);
-    lv_obj_align(s_details.icon, LV_ALIGN_LEFT_MID, 8, 0);
-    s_details.value = ui_label(box, &font_text_20, COLOR_TEXT);
-    lv_obj_align(s_details.value, LV_ALIGN_LEFT_MID, 44, 0);
-    lv_obj_t *first = NULL;
-    if (ha_can_toggle(copy)) {
-        first = ui_add_row(page, "power", "Toggle", on_details_toggle, NULL);
-    }
-    lv_obj_t *back = ui_add_row(page, "arrow-left", "Back", on_back, NULL);
-    ui_set_focus(first ? first : back);
-    lv_obj_t *id = ui_label(page, &font_text_12, COLOR_DIM);
-    lv_obj_set_width(id, FULL_WIDTH);
-    lv_label_set_text(id, copy);
-    update_details();
 }
 
 /* --- Menu --- */
@@ -688,7 +618,10 @@ static void refresh(lv_timer_t *timer)
         ui_view_update(s_client);
     }
     if (changes & HA_CHANGED_ENTITIES) {
-        update_details();
+        ui_details_update();
+    }
+    if (changes & HA_CHANGED_HISTORY) {
+        ui_charts_update();
     }
     if (changes) {
         ui_setup_update();
@@ -708,10 +641,17 @@ void ui_key(ui_key_t key)
 {
     lv_obj_t *focus = s_pages[s_top].focus;
     switch (key) {
-    case UI_KEY_UP:
-    case UI_KEY_DOWN:
     case UI_KEY_LEFT:
     case UI_KEY_RIGHT:
+        if (focus && lv_obj_get_user_flag(focus, ADJUSTABLE_BIT)) {
+            uint32_t code = key == UI_KEY_LEFT ? LV_KEY_LEFT : LV_KEY_RIGHT;
+            lv_obj_send_event(focus, LV_EVENT_KEY, &code);
+            break;
+        }
+        move_focus(key);
+        break;
+    case UI_KEY_UP:
+    case UI_KEY_DOWN:
         move_focus(key);
         break;
     case UI_KEY_ENTER:
@@ -788,6 +728,8 @@ void ui_create(ha_client_t *client, const ui_platform_t *platform,
     s_toast_timer = lv_timer_create(hide_toast, TOAST_MS, NULL);
     lv_timer_pause(s_toast_timer);
     ui_set_status(&(ui_status_t){.battery_percent = -1});
+    ui_charts_create(client);
+    ui_details_create(client);
     ui_setup_create(client, platform, config);
     update_frame();
     lv_timer_create(refresh, REFRESH_MS, NULL);

@@ -27,6 +27,7 @@ typedef enum {
     HA_CHANGED_VIEW = 1 << 2, /* Items of the visible view were replaced. */
     HA_CHANGED_ENTITIES = 1 << 3,
     HA_CHANGED_MESSAGE = 1 << 4, /* ha_client_t.message is new. */
+    HA_CHANGED_HISTORY = 1 << 5,
 } ha_change_t;
 
 typedef struct {
@@ -48,10 +49,25 @@ typedef struct {
 } ha_dashboard_info_t;
 
 #define HA_MAX_PENDING 16
+#define HA_HISTORY_LINES 4
+#define HA_HISTORY_POINTS 96
+#define HA_MAX_HISTORIES 10
+
+/* Average values of some sensors, oldest first. NAN where nothing is known. */
+typedef struct {
+    bool loading;
+    bool done; /* Answered. False after the connection was lost while loading. */
+    size_t lines, points;
+    int64_t start_s;  /* Unix time of the first point. */
+    int64_t length_s; /* Time from the first point until now. */
+    char *ids[HA_HISTORY_LINES];
+    float values[HA_HISTORY_LINES][HA_HISTORY_POINTS];
+} ha_history_t;
 
 typedef struct {
     uint32_t id;
     int kind;
+    size_t slot; /* Only for a history. */
 } ha_pending_t;
 
 typedef struct {
@@ -71,6 +87,7 @@ typedef struct {
     ha_dashboard_t dashboard;
     size_t view_index;
     ha_entities_t entities;
+    ha_history_t *histories[HA_MAX_HISTORIES]; /* NULL: not loaded. */
 
     /* Internal. */
     bool enabled;
@@ -116,4 +133,11 @@ bool ha_client_toggle(ha_client_t *client, const char *entity_id);
 /* data and target may be NULL and stay property of the caller. */
 bool ha_client_call(ha_client_t *client, const char *service, const cJSON *data,
                     const cJSON *target);
+/* Same with a single entity as target. Takes ownership of data, which may be NULL. */
+bool ha_client_call_entity(ha_client_t *client, const char *service, const char *entity_id,
+                           cJSON *data);
+/* Replaces client->histories[slot]. More than HA_HISTORY_LINES sensors are ignored. */
+void ha_client_load_history(ha_client_t *client, size_t slot, char *const *entity_ids,
+                            size_t count, unsigned hours, int64_t now_s);
+void ha_client_drop_history(ha_client_t *client, size_t slot);
 bool ha_can_toggle(const char *entity_id);

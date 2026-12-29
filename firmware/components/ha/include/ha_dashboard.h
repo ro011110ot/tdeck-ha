@@ -47,7 +47,7 @@ typedef struct {
     double green, yellow, red; /* Lower limits, NAN if not set. */
     char **entities;           /* Lines of a graph. */
     size_t entity_count;
-    unsigned hours;
+    unsigned hours; /* Of a graph, or of a tile with a trend line (0: none). */
     cJSON *visibility; /* Array of conditions that must all hold, or NULL. */
 } ha_item_t;
 

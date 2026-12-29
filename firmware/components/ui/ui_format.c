@@ -139,8 +139,7 @@ bool ui_is_active(const ha_entity_t *entity)
     return true;
 }
 
-/* Shows at most two decimals and drops trailing zeros. */
-static void number_text(double value, char *buffer, size_t size)
+void ui_number_text(double value, char *buffer, size_t size)
 {
     int decimals = fabs(value) >= 100 ? 0 : fabs(value) >= 10 ? 1 : 2;
     snprintf(buffer, size, "%.*f", decimals, value);
@@ -173,19 +172,35 @@ static const char *binary_text(const char *device_class, bool on)
     return text ? text : on ? "On" : "Off";
 }
 
+void ui_make_readable(char *text)
+{
+    for (char *c = text; *c; c++) {
+        *c = *c == '_' ? ' ' : *c;
+    }
+    text[0] = (char)toupper((unsigned char)text[0]);
+}
+
 static void climate_text(const ha_entity_t *entity, char *buffer, size_t size)
 {
-    char current[16] = "?", target[16];
+    char current[16] = "?", target[16], high[16], mode[24];
+    double low = ha_entity_number(entity, "target_temp_low", NAN);
+    double top = ha_entity_number(entity, "target_temp_high", NAN);
+    bool off = strcmp(entity->state, "off") == 0;
     double now = ha_entity_number(entity, "current_temperature", NAN);
     double wanted = ha_entity_number(entity, "temperature", NAN);
     if (!isnan(now)) {
-        number_text(now, current, sizeof(current));
+        ui_number_text(now, current, sizeof(current));
     }
-    if (strcmp(entity->state, "off") == 0 || isnan(wanted)) {
-        snprintf(buffer, size, "%s° %s", current,
-                 strcmp(entity->state, "off") == 0 ? "Off" : entity->state);
+    if (!off && isnan(wanted) && !isnan(low) && !isnan(top)) {
+        ui_number_text(low, target, sizeof(target));
+        ui_number_text(top, high, sizeof(high));
+        snprintf(buffer, size, "%s° / %s-%s°", current, target, high);
+    } else if (off || isnan(wanted)) {
+        snprintf(mode, sizeof(mode), "%.23s", entity->state);
+        ui_make_readable(mode);
+        snprintf(buffer, size, "%s° %s", current, mode);
     } else {
-        number_text(wanted, target, sizeof(target));
+        ui_number_text(wanted, target, sizeof(target));
         snprintf(buffer, size, "%s° / %s°", current, target);
     }
 }
@@ -261,16 +276,13 @@ void ui_state_text(const ha_entity_t *entity, char *buffer, size_t size)
     double value = strtod(state, &end);
     if (end != state && *end == '\0') {
         char number[24];
-        number_text(value, number, sizeof(number));
+        ui_number_text(value, number, sizeof(number));
         snprintf(buffer, size, "%s%s%s", number, unit ? " " : "", unit ? unit : "");
         return;
     }
     snprintf(buffer, size, "%s", state);
     /* States such as "not_home" are identifiers, free text of sensors is not. */
     if (special || !ha_id_has_domain(entity->id, "sensor")) {
-        for (char *c = buffer; *c; c++) {
-            *c = *c == '_' ? ' ' : *c;
-        }
-        buffer[0] = (char)toupper((unsigned char)buffer[0]);
+        ui_make_readable(buffer);
     }
 }

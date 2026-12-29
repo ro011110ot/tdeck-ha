@@ -53,7 +53,8 @@
   "a": {
    "friendly_name": "Temperatur Küche",
    "device_class": "temperature",
-   "unit_of_measurement": "°C"
+   "unit_of_measurement": "°C",
+   "state_class": "measurement"
   },
   "c": "01",
   "lc": 1798000000.0
@@ -63,7 +64,8 @@
   "a": {
    "friendly_name": "Luftfeuchte",
    "device_class": "humidity",
-   "unit_of_measurement": "%"
+   "unit_of_measurement": "%",
+   "state_class": "measurement"
   },
   "c": "01",
   "lc": 1798000000.0
@@ -213,6 +215,130 @@
    "friendly_name": "Upload",
    "unit_of_measurement": "kB/s",
    "state_class": "measurement"
+  },
+  "c": "01",
+  "lc": 1798000000.0
+ },
+ "light.strip": {
+  "s": "on",
+  "a": {
+   "friendly_name": "LED-Streifen",
+   "brightness": 128,
+   "color_mode": "hs",
+   "hs_color": [
+    30,
+    100
+   ],
+   "color_temp_kelvin": null,
+   "min_color_temp_kelvin": 2200,
+   "max_color_temp_kelvin": 6500,
+   "supported_color_modes": [
+    "color_temp",
+    "hs"
+   ]
+  },
+  "c": "01",
+  "lc": 1798000000.0
+ },
+ "cover.blind": {
+  "s": "open",
+  "a": {
+   "friendly_name": "Rollo",
+   "current_position": 60,
+   "device_class": "shutter",
+   "supported_features": 15
+  },
+  "c": "01",
+  "lc": 1798000000.0
+ },
+ "media_player.radio": {
+  "s": "playing",
+  "a": {
+   "friendly_name": "Radio",
+   "volume_level": 0.35,
+   "source": "SWR3",
+   "source_list": [
+    "SWR3",
+    "WDR 5"
+   ],
+   "supported_features": 18869
+  },
+  "c": "01",
+  "lc": 1798000000.0
+ },
+ "climate.bedroom": {
+  "s": "heat_cool",
+  "a": {
+   "friendly_name": "Klimagerät",
+   "current_temperature": 23,
+   "temperature": null,
+   "target_temp_low": 19,
+   "target_temp_high": 25,
+   "min_temp": 16,
+   "max_temp": 30,
+   "target_temp_step": 1,
+   "hvac_modes": [
+    "off",
+    "heat_cool"
+   ],
+   "preset_modes": [
+    "none",
+    "eco"
+   ],
+   "preset_mode": "none"
+  },
+  "c": "01",
+  "lc": 1798000000.0
+ },
+ "fan.ceiling": {
+  "s": "on",
+  "a": {
+   "friendly_name": "Ventilator",
+   "percentage": 50,
+   "percentage_step": 25,
+   "supported_features": 1
+  },
+  "c": "01",
+  "lc": 1798000000.0
+ },
+ "input_number.limit": {
+  "s": "12.5",
+  "a": {
+   "friendly_name": "Grenzwert",
+   "min": 0,
+   "max": 50,
+   "step": 0.5,
+   "unit_of_measurement": "W"
+  },
+  "c": "01",
+  "lc": 1798000000.0
+ },
+ "input_select.mode": {
+  "s": "Tag",
+  "a": {
+   "friendly_name": "Modus",
+   "options": [
+    "Tag",
+    "Nacht"
+   ]
+  },
+  "c": "01",
+  "lc": 1798000000.0
+ },
+ "input_datetime.holiday": {
+  "s": "2026-12-31 08:00:00",
+  "a": {
+   "friendly_name": "Urlaub",
+   "has_date": true,
+   "has_time": true
+  },
+  "c": "01",
+  "lc": 1798000000.0
+ },
+ "scene.movie": {
+  "s": "unknown",
+  "a": {
+   "friendly_name": "Filmabend"
   },
   "c": "01",
   "lc": 1798000000.0

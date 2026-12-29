@@ -169,6 +169,24 @@ static void add_gauge(context_t *context, const cJSON *card)
     item->red = number(severity, "red", NAN);
 }
 
+static unsigned hours_to_show(const cJSON *config)
+{
+    double hours = number(config, "hours_to_show", 24);
+    return hours < 1 ? 1 : hours > 168 ? 168 : (unsigned)hours;
+}
+
+static void add_tile(context_t *context, const cJSON *card)
+{
+    ha_item_t *item = add_item(context, HA_ITEM_TILE, card);
+    const cJSON *feature;
+    cJSON_ArrayForEach(feature, get(card, "features")) {
+        const char *type = text(feature, "type");
+        if (item && type && strcmp(type, "trend-graph") == 0) {
+            item->hours = hours_to_show(feature);
+        }
+    }
+}
+
 static void add_graph(context_t *context, const cJSON *card)
 {
     add_heading(context, card, text(card, "title"));
@@ -176,8 +194,7 @@ static void add_graph(context_t *context, const cJSON *card)
     if (!item) {
         return;
     }
-    double hours = number(card, "hours_to_show", 24);
-    item->hours = hours < 1 ? 1 : hours > 168 ? 168 : (unsigned)hours;
+    item->hours = hours_to_show(card);
     size_t capacity = 0;
     const cJSON *line;
     cJSON_ArrayForEach(line, get(card, "entities")) {
@@ -256,7 +273,7 @@ static void parse_card(context_t *context, const cJSON *card)
     } else if (strcmp(type, "history-graph") == 0) {
         add_graph(context, card);
     } else if (IS_ONE_OF(type, single) && (text(card, "entity") || text(card, "name"))) {
-        add_item(context, HA_ITEM_TILE, card);
+        add_tile(context, card);
     } else {
         add_item(context, HA_ITEM_PLACEHOLDER, card);
     }

@@ -36,6 +36,20 @@ attributes `has_date` and `has_time` tell which parts it has.
 Graphs (`history-graph`, tile feature `trend-graph`): use
 `recorder/statistics_during_period` with `period: 5minute` and `types: ["mean"]`. Raw
 history reached 1.1 MB for one card. No result for an entity: show the value without a line.
+`ha_client_load_history(client, slot, ...)` keeps one history per slot, averaged to at most
+96 points. `ui_chart.c` owns the slots: it loads when online and the clock is set, again
+every 5 minutes and after a lost connection. More than 72 hours use `period: hour`.
+
+## Controls
+
+`ui_details.c` builds the page of an entity from tables: values (`s_kinds`,
+`read_control`), buttons (`s_buttons`) and options (`s_choices`). Which ones appear depends
+on `supported_features`, `supported_color_modes` and the attributes.
+
+- A value is sent 500 ms after the last change, or when the page closes. For 3 s after that
+  reported states do not overwrite it; then the state of Home Assistant wins.
+- `target_temp_low` with `target_temp_high`, and date with time, are sent together.
+- The mock applies these services in `changes()`. Simulator tested only (2026-12-29).
 
 `name` may be a string, an object or a list. On `tile`, `name`, `hide_state` and
 `state_content` are deprecated but still occur.

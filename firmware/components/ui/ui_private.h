@@ -49,14 +49,35 @@ bool ui_is_hold(lv_event_t *event);
 /* The callback runs only if the user confirms. */
 void ui_ask(const char *text, void (*confirmed)(void));
 
-void ui_show_details(const char *entity_id, const char *name);
+/* The target gets LV_EVENT_KEY with LV_KEY_LEFT or LV_KEY_RIGHT. */
+void ui_make_adjustable(lv_obj_t *target);
 /* Asks first if the action wants that. entity_id may be NULL. */
 void ui_run_action(const ha_action_t *action, const char *entity_id, const char *name);
 void ui_run_toggle(const char *entity_id, const char *name);
 /* True while the shown items may already be freed. */
 bool ui_view_is_outdated(void);
 
+/* ui_chart.c */
+void ui_charts_create(ha_client_t *client);
+void ui_charts_update(void);
+/* Returns NULL if there are too many charts. A small chart has no texts and no frame. */
+lv_obj_t *ui_add_chart(lv_obj_t *parent, char *const *entity_ids, size_t count,
+                       unsigned hours, bool small);
+lv_color_t ui_chart_color(size_t line);
+/* NULL if the chart does not have this line. */
+const char *ui_chart_id(const lv_obj_t *chart, size_t line);
+
+/* ui_details.c */
+void ui_details_create(ha_client_t *client);
+void ui_show_details(const char *entity_id, const char *name);
+void ui_show_graph(char *const *entity_ids, size_t count, unsigned hours);
+void ui_details_update(void);
+
 /* ui_setup.c */
+/* Page for typing. accept returns NULL or an error message, then the page is closed and
+ * next is called. */
+void ui_open_text(const char *title, const char *hint, const char *initial, size_t limit,
+                  const char *(*accept)(const char *text), void (*next)(void));
 void ui_setup_create(ha_client_t *client, const ui_platform_t *platform,
                      const config_t *config);
 void ui_setup_open_settings(void);
