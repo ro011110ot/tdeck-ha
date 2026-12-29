@@ -71,7 +71,7 @@ static char *read_file(const char *path, size_t *length)
     if (!file) {
         return NULL;
     }
-    char *text = malloc(CONFIG_MAX_JSON_BYTES + 1);
+    char *text = malloc(CONFIG_MAX_JSON_BYTES + 2);
     *length = fread(text, 1, CONFIG_MAX_JSON_BYTES + 1, file);
     fclose(file);
     return text;
@@ -121,12 +121,52 @@ static void set_brightness(int level)
     printf("brightness %d\n", level);
 }
 
+/* The folder tdeck-ha of the SD card. */
+static char *read_card(const char *format, const char *name)
+{
+    const char *folder = getenv("SIM_CARD");
+    char path[512], file[64];
+    size_t length = 0;
+    snprintf(file, sizeof(file), format, name);
+    snprintf(path, sizeof(path), "%s/%s", folder ? folder : "/nowhere", file);
+    char *text = read_file(path, &length);
+    if (text) {
+        text[length] = '\0';
+    }
+    return text;
+}
+
+static void load_language(const char *code)
+{
+    printf("language %s\n", code);
+    char *json = read_card("languages/%s.json", code);
+    if (json) {
+        ui_set_language(code, json);
+        free(json);
+    }
+}
+
+static void load_look(void)
+{
+    const char *on_card = getenv("SIM_LANGUAGE");
+    if (on_card) {
+        ui_add_language(on_card);
+    }
+    char *layout = read_card("%s", "layout.json");
+    char error[CONFIG_ERROR_SIZE];
+    if (layout && !ui_load_layout(layout, error)) {
+        printf("layout: %s\n", error);
+    }
+    free(layout);
+}
+
 static const ui_platform_t s_platform = {
     .scan_wifi = scan_wifi,       .find_servers = find_servers,
     .start_portal = start_portal, .stop_portal = stop_portal,
     .try_config = try_config,     .save_config = save_config,
     .import_file = import_file,   .clean_file = clean_file,
     .reset = reset,               .set_brightness = set_brightness,
+    .load_language = load_language,
 };
 
 void platform_submit(const char *path)
@@ -185,6 +225,7 @@ void platform_start(ha_client_t *client, const config_t *config)
     s_client = client;
     s_saved = *config;
     ha_client_set_enabled(client, false);
+    load_look();
     ui_create(client, &s_platform, config);
     if (config_is_complete(config)) {
         try_config(config);

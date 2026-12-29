@@ -9,6 +9,7 @@
 #include <stdint.h>
 
 #include "ha_dashboard.h"
+#include "ha_translations.h"
 
 /* Larger messages must be dropped by the transport. */
 #define HA_MAX_MESSAGE_BYTES (512 * 1024)
@@ -28,6 +29,8 @@ typedef enum {
     HA_CHANGED_ENTITIES = 1 << 3,
     HA_CHANGED_MESSAGE = 1 << 4, /* ha_client_t.message is new. */
     HA_CHANGED_HISTORY = 1 << 5,
+    HA_CHANGED_LANGUAGE = 1 << 6,     /* ha_client_t.language is known. */
+    HA_CHANGED_TRANSLATIONS = 1 << 7,
 } ha_change_t;
 
 typedef struct {
@@ -87,6 +90,8 @@ typedef struct {
     ha_dashboard_t dashboard;
     size_t view_index;
     ha_entities_t entities;
+    char language[12]; /* Of the user, for example "de" or "pt-BR". Empty: unknown. */
+    ha_translations_t translations;
     ha_history_t *histories[HA_MAX_HISTORIES]; /* NULL: not loaded. */
 
     /* Internal. */
@@ -140,4 +145,6 @@ bool ha_client_call_entity(ha_client_t *client, const char *service, const char 
 void ha_client_load_history(ha_client_t *client, size_t slot, char *const *entity_ids,
                             size_t count, unsigned hours, int64_t now_s);
 void ha_client_drop_history(ha_client_t *client, size_t slot);
+/* Loads the texts for states. */
+void ha_client_load_translations(ha_client_t *client, const char *language);
 bool ha_can_toggle(const char *entity_id);

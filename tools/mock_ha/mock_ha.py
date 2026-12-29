@@ -99,6 +99,8 @@ class MockHomeAssistant:
         self.states: Json = load("states")
         self.dashboards: Json = load("dashboards")
         self.registry: Json = load("registry")
+        self.user_language: str | None = None  # None: never chosen.
+        self.system_language = "en"
         self.calls: list[Json] = []
         self.statistics_requests: list[Json] = []
         self.logins = 0
@@ -206,6 +208,22 @@ class MockHomeAssistant:
             if service in self.rejected_services:
                 await self._error(socket, message, "unauthorized", "Unauthorized")
                 return
+        elif kind == "frontend/get_user_data":
+            assert message["key"] == "language"
+            language = self.user_language
+            result = {"value": {"language": language} if language else None}
+        elif kind == "get_config":
+            result = {"language": self.system_language, "version": "2026.12.3"}
+        elif kind == "frontend/get_translations":
+            assert message["category"] == "entity_component"
+            texts = load("translations").get(message["language"], {})
+            result = {
+                "resources": {
+                    f"component.{key}": text
+                    for key, text in texts.items()
+                    if key.split(".")[0] in message["integration"]
+                }
+            }
         elif kind == "recorder/statistics_during_period":
             self.statistics_requests.append(message)
             result = statistics(self.states, message)

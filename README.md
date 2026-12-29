@@ -2,8 +2,8 @@
 
 Standalone firmware for the LilyGO T-Deck Plus to show and control Home Assistant.
 
-**Status:** in development. Setup, live dashboards and simple switching were tested on a
-T-Deck Plus. Control pages and graphs were tested in the simulator only.
+**Status:** in development. Setup, live dashboards, control pages and graphs were tested on a
+T-Deck Plus. Languages and the layout file were tested in the simulator only.
 
 ## Setup
 
@@ -17,6 +17,10 @@ On the first start the device offers three ways, all with the same values:
 
 All fields, precedence and security notes: [`docs/configuration.md`](docs/configuration.md).
 Change or delete the settings later in the menu under Settings.
+
+Dashboards, views and cards are read from Home Assistant, nothing is built into the code.
+The language follows Home Assistant ([languages](docs/languages.md)). Columns, colours,
+menu and hidden cards can be changed with a file ([layout](docs/layout.md)).
 
 | Input | Action |
 | --- | --- |
@@ -32,7 +36,8 @@ Change or delete the settings later in the menu under Settings.
 - Certificates are checked against known authorities or your own CA, but not for expiry.
 - Graphs need long-term statistics, so only sensors with a `state_class` have lines.
   At most 8 graphs per view and 4 lines per graph.
-- Only one language: English. Names and values come from Home Assistant.
+- English and German are built in, see [languages](docs/languages.md) for others.
+- The image needs a partition of more than 1536 KB in the Launcher.
 
 ## Build
 

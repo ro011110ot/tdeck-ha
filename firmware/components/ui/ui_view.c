@@ -6,12 +6,12 @@
 #include "ui_format.h"
 #include "ui_private.h"
 
-#define TILE_HEIGHT 46
 #define ROW_HEIGHT 34
 #define BADGE_HEIGHT 26
 #define GRAPH_LINE_HEIGHT 18
 #define GRAPH_CHART_HEIGHT 72
 #define TREND_WIDTH 48
+#define MIN_TREND_TILE 140 /* Narrower tiles have no space for a line. */
 #define MAX_CHARTS 8 /* Leaves some for the pages above the view. */
 #define GAUGE_STEPS 1000
 
@@ -118,21 +118,23 @@ static lv_obj_t *add_chart(cell_t *cell, char *const *ids, size_t count, bool sm
 
 static void build_tile(cell_t *cell, lv_obj_t *page)
 {
-    cell->box = ui_target(page, HALF_WIDTH, TILE_HEIGHT, on_item, cell);
+    cell->box = ui_target(page, ui_tile_width(), ui_tile_height(), on_item, cell);
+    int32_t top = (ui_tile_height() - DEFAULT_TILE_HEIGHT) / 2;
     cell->icon = ui_label(cell->box, &font_icon_24, COLOR_DIM);
     lv_obj_align(cell->icon, LV_ALIGN_LEFT_MID, 6, 0);
-    cell->name = add_label(cell->box, &font_text_14, COLOR_TEXT, 36, 5, HALF_WIDTH - 40);
+    cell->name = add_label(cell->box, &font_text_14, COLOR_TEXT, 36, top + 5,
+                           ui_tile_width() - 40);
     lv_obj_t *chart = NULL;
-    if (cell->item->hours > 0 && cell->item->entity) {
+    if (cell->item->hours > 0 && cell->item->entity && ui_tile_width() >= MIN_TREND_TILE) {
         chart = add_chart(cell, &cell->item->entity, 1, true);
     }
-    int32_t width = HALF_WIDTH - 40;
+    int32_t width = ui_tile_width() - 40;
     if (chart) {
-        lv_obj_set_pos(chart, HALF_WIDTH - TREND_WIDTH - 5, 22);
+        lv_obj_set_pos(chart, ui_tile_width() - TREND_WIDTH - 5, top + 22);
         lv_obj_set_size(chart, TREND_WIDTH, 20);
         width -= TREND_WIDTH + 2;
     }
-    cell->value = add_label(cell->box, &font_text_12, COLOR_DIM, 36, 25, width);
+    cell->value = add_label(cell->box, &font_text_12, COLOR_DIM, 36, top + 25, width);
 }
 
 static void build_row(cell_t *cell, lv_obj_t *page)
@@ -147,13 +149,16 @@ static void build_row(cell_t *cell, lv_obj_t *page)
 
 static void build_gauge(cell_t *cell, lv_obj_t *page)
 {
-    cell->box = ui_target(page, HALF_WIDTH, TILE_HEIGHT, on_item, cell);
-    cell->name = add_label(cell->box, &font_text_12, COLOR_DIM, 8, 5, HALF_WIDTH - 16);
-    cell->value = add_label(cell->box, &font_text_14, COLOR_TEXT, 8, 18, HALF_WIDTH - 16);
+    int32_t top = (ui_tile_height() - DEFAULT_TILE_HEIGHT) / 2;
+    cell->box = ui_target(page, ui_tile_width(), ui_tile_height(), on_item, cell);
+    cell->name = add_label(cell->box, &font_text_12, COLOR_DIM, 8, top + 5,
+                           ui_tile_width() - 16);
+    cell->value = add_label(cell->box, &font_text_14, COLOR_TEXT, 8, top + 18,
+                            ui_tile_width() - 16);
     cell->bar = lv_bar_create(cell->box);
     lv_obj_remove_style_all(cell->bar);
-    lv_obj_set_pos(cell->bar, 8, 37);
-    lv_obj_set_size(cell->bar, HALF_WIDTH - 16, 4);
+    lv_obj_set_pos(cell->bar, 8, top + 37);
+    lv_obj_set_size(cell->bar, ui_tile_width() - 16, 4);
     lv_obj_set_clickable(cell->bar, false);
     lv_obj_set_style_radius(cell->bar, 2, LV_PART_MAIN);
     lv_obj_set_style_radius(cell->bar, 2, LV_PART_INDICATOR);
@@ -286,7 +291,7 @@ static void update_cell(cell_t *cell, const ha_client_t *client)
 {
     const ha_entities_t *entities = &client->entities;
     const ha_item_t *item = cell->item;
-    lv_obj_set_hidden(cell->box, !ha_item_visible(item, entities));
+    lv_obj_set_hidden(cell->box, !ha_item_visible(item, entities) || !ui_layout_shows(item));
 
     if (item->type == HA_ITEM_HEADING) {
         set_text(cell->name, item->name);
@@ -302,8 +307,8 @@ static void update_cell(cell_t *cell, const ha_client_t *client)
     const ha_entity_t *entity = ha_entities_find(entities, item->entity);
     if (item->type == HA_ITEM_PLACEHOLDER) {
         set_text(cell->icon, ui_icon("help-circle-outline"));
-        set_name(cell, item->entity || item->name ? item_name(item) : "Card");
-        lv_label_set_text_fmt(cell->value, "Not supported: %s",
+        set_name(cell, item->entity || item->name ? item_name(item) : tr("Card"));
+        lv_label_set_text_fmt(cell->value, tr("Not supported: %s"),
                               item->card_type ? item->card_type : "?");
         return;
     }
@@ -338,6 +343,7 @@ void ui_view_build(lv_obj_t *page, const ha_client_t *client)
     s_count = 0;
     s_chart_count = 0;
     s_client = client;
+    ui_layout_select(client->area_view ? NULL : client->url_path);
     const ha_view_t *view = ha_client_view(client);
     if (!view || view->count == 0) {
         return;
@@ -358,7 +364,7 @@ void ui_view_build(lv_obj_t *page, const ha_client_t *client)
     }
     if (view->truncated) {
         lv_obj_t *note = ui_label(page, &font_text_12, COLOR_WARNING);
-        lv_label_set_text_fmt(note, "Only the first %d items are shown",
+        lv_label_set_text_fmt(note, tr("Only the first %d items are shown"),
                               HA_MAX_ITEMS_PER_VIEW);
     }
     ui_view_update(client);

@@ -1,0 +1,17 @@
+{
+  "columns": 2,
+  "tile_height": 46,
+  "badges": true,
+  "colors": {
+    "background": "#0E1116",
+    "surface": "#1D242E",
+    "active": "#FFC247"
+  },
+  "menu": ["lovelace", "dashboard-rooms"],
+  "dashboards": {
+    "dashboard-rooms": {
+      "columns": 1,
+      "hide": ["sensor.example", "history-graph", "Heading"]
+    }
+  }
+}

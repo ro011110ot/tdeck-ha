@@ -5,6 +5,8 @@ Build the simulator first, see README.md.
 
 import asyncio
 import json
+import subprocess
+import sys
 from collections.abc import Awaitable, Callable
 from pathlib import Path
 
@@ -27,11 +29,14 @@ def simulate(
     scenario: Scenario | None = None,
     setup: bool = False,
     card: Path | None = None,
+    folder: Path | None = None,
+    card_language: str | None = None,
 ) -> str:
     """Run the simulator with commands, and the scenario at the same time.
 
     With setup the device starts without settings. "{url}" in a command or in the file of
-    the SD card (card) becomes the address of the mock. Returns the output.
+    the SD card (card) becomes the address of the mock. folder is the folder tdeck-ha of
+    the card. Returns the output.
     """
 
     async def run() -> str:
@@ -47,6 +52,10 @@ def simulate(
         if card:
             card.write_text(card.read_text().replace("{url}", url))
             environment["SIM_FILE"] = str(card)
+        if folder:
+            environment["SIM_CARD"] = str(folder)
+        if card_language:
+            environment["SIM_LANGUAGE"] = card_language
         process = await asyncio.create_subprocess_exec(
             SIMULATOR,
             *arguments,
@@ -516,6 +525,7 @@ def test_display_settings_are_saved() -> None:
         "key enter",
         "see Display off after 120 s",
         "key down",
+        "key down",
         "key enter",
     )
     assert "dashboard=dashboard-week brightness=16 timeout=120" in output
@@ -737,3 +747,199 @@ def test_graph_is_loaded_again_after_a_restart() -> None:
         scenario=scenario,
     )
     assert len(mock.statistics_requests) == 2
+
+
+def test_german_from_the_system() -> None:
+    mock = MockHomeAssistant()
+    mock.system_language = "de"
+    output = simulate(
+        mock,
+        "dashboard-rooms",
+        "see 20,6° / 21,5°",
+        "see Geschlossen (HA)",
+        "see Verriegelt",
+        "see Nicht gefunden",
+        "shot german_rooms.ppm",
+        "key menu",
+        "see Übersicht",
+        "see Einstellungen",
+        "shot german_menu.ppm",
+    )
+    assert "language de" in output
+
+
+def test_german_controls() -> None:
+    mock = MockHomeAssistant()
+    mock.user_language = "de"
+    simulate(
+        mock,
+        "dashboard-controls",
+        "see 23° / 19-25°",
+        *open_control(4)[1:-1],
+        "see Zurück",
+        "see Modus: Heizen/Kühlen",
+        "see Voreinstellung: Keine",
+        "shot german_climate.ppm",
+        "key back",
+        "key down",
+        "key down",
+        "key hold",
+        "see Wert: 12,5 W",
+        "key enter",
+        "see Zahl eingeben",
+        "type 7,5\r",
+        "see Wert: 7,5 W",
+        "wait 1000",
+    )
+    assert call_data(mock) == [("input_number.set_value", {"value": 7.5})]
+
+
+def test_user_language_counts_before_the_system() -> None:
+    mock = MockHomeAssistant()
+    mock.system_language = "de"
+    mock.user_language = "en"
+    simulate(
+        mock, "dashboard-rooms", "see 20.6° / 21.5°", "wait 500", "see 20.6° / 21.5°"
+    )
+
+
+def test_language_is_chosen_on_the_device() -> None:
+    output = simulate(
+        MockHomeAssistant(),
+        "dashboard-rooms",
+        "see 20.6° / 21.5°",
+        "key menu",
+        *["key down"] * 12,
+        "key enter",
+        "see Language: Automatic",
+        *["key down"] * 3,
+        "key enter",
+        "see Deutsch",
+        "key down",
+        "key down",
+        "key enter",
+        "see Sprache: de",
+        "shot german_settings.ppm",
+        "key back",
+        "see 20,6° / 21,5°",
+    )
+    assert "saved" in output
+
+
+def test_language_during_the_setup() -> None:
+    simulate(
+        MockHomeAssistant(),
+        None,
+        "see With a phone",
+        *["key down"] * 3,
+        "key enter",
+        "see Automatic",
+        "key down",
+        "key down",
+        "key enter",
+        "see Mit Handy oder PC",
+        "shot german_setup.ppm",
+        "key down",
+        "key enter",
+        "see Wähle dein Netz",
+        setup=True,
+    )
+
+
+def test_language_file_on_the_card(tmp_path: Path) -> None:
+    (tmp_path / "languages").mkdir()
+    texts = {
+        "_decimal": ",",
+        "Settings": "Réglages",
+        "Not found": "%s%n",  # Dangerous, must be ignored.
+        "Overview": "",
+    }
+    (tmp_path / "languages/fr.json").write_text(json.dumps(texts))
+    mock = MockHomeAssistant()
+    mock.user_language = "fr"
+    simulate(
+        mock,
+        "dashboard-rooms",
+        "see 20,6° / 21,5°",
+        "see Verrouillé",
+        "see Not found",
+        "key menu",
+        "see Réglages",
+        "see Overview",
+        folder=tmp_path,
+    )
+
+
+def write_layout(folder: Path, **layout: object) -> Path:
+    """Write layout.json."""
+    (folder / "layout.json").write_text(json.dumps(layout))
+    return folder
+
+
+def test_layout_file(tmp_path: Path) -> None:
+    folder = write_layout(
+        tmp_path,
+        columns=3,
+        tile_height=60,
+        colors={"background": "#002B36", "surface": "#073642"},
+        menu=["dashboard-week", "lovelace"],
+        dashboards={
+            "dashboard-rooms": {"hide": ["lock.front_door", "history-graph"]},
+            "dashboard-system": {"columns": 1},
+        },
+    )
+    simulate(
+        MockHomeAssistant(),
+        "dashboard-rooms",
+        "see Deckenlicht",
+        "gone Haustür",
+        "gone Luftfeuchte",
+        "shot layout_3.ppm",
+        "key menu",
+        "see Wochenplan",
+        "gone Systeme",
+        folder=folder,
+    )
+    simulate(
+        MockHomeAssistant(),
+        "dashboard-system",
+        "see CPU",
+        "shot layout_1.ppm",
+        folder=folder,
+    )
+
+
+@pytest.mark.parametrize(
+    ("layout", "error"),
+    [
+        ({"columns": 9}, "columns: must be a whole number from 1 to 3"),
+        ({"colors": {"text": "red"}}, "colors.text: must look like #1D242E"),
+        ({"dashboards": {"x": {"hide": [1]}}}, "x.hide: must be a list of texts"),
+        ({"rows": 1}, "rows: unknown field"),
+    ],
+)
+def test_layout_errors(tmp_path: Path, layout: dict, error: str) -> None:
+    folder = write_layout(tmp_path, **layout)
+    output = simulate(
+        MockHomeAssistant(), "dashboard-rooms", "see Deckenlicht", folder=folder
+    )
+    assert f"layout: {error}" in output
+
+
+def test_example_layout_is_valid(tmp_path: Path) -> None:
+    example = (ROOT / "docs/layout.example.json").read_text()
+    (tmp_path / "layout.json").write_text(example)
+    output = simulate(
+        MockHomeAssistant(), "dashboard-rooms", "see Deckenlicht", folder=tmp_path
+    )
+    assert "layout:" not in output
+
+
+def test_german_is_complete() -> None:
+    result = subprocess.run(
+        [sys.executable, ROOT / "tools/check_languages.py"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 0, result.stdout

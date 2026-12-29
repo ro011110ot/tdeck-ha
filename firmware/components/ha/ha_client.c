@@ -25,6 +25,9 @@ enum {
     REQUEST_DEVICES,
     REQUEST_PING,
     REQUEST_HISTORY,
+    REQUEST_USER_LANGUAGE,
+    REQUEST_SYSTEM_LANGUAGE,
+    REQUEST_TRANSLATIONS,
 };
 
 static const char *text(const cJSON *object, const char *key)
@@ -281,6 +284,24 @@ static void on_history(ha_client_t *client, size_t slot, const cJSON *result)
     changed(client, HA_CHANGED_HISTORY);
 }
 
+static void set_language(ha_client_t *client, const char *language)
+{
+    snprintf(client->language, sizeof(client->language), "%s", language);
+    changed(client, HA_CHANGED_LANGUAGE);
+}
+
+static void on_user_language(ha_client_t *client, const cJSON *result)
+{
+    const char *language =
+        text(cJSON_GetObjectItemCaseSensitive(result, "value"), "language");
+    if (language) {
+        set_language(client, language);
+    } else {
+        /* The user never chose one, so take the language of the system. */
+        request(client, REQUEST_SYSTEM_LANGUAGE, "get_config", NULL);
+    }
+}
+
 static void on_result(ha_client_t *client, const cJSON *message)
 {
     const cJSON *id = cJSON_GetObjectItemCaseSensitive(message, "id");
@@ -314,6 +335,21 @@ static void on_result(ha_client_t *client, const cJSON *message)
     case REQUEST_REGISTRY:
     case REQUEST_DEVICES:
         on_registry(client, kind, ok ? result : NULL);
+        break;
+    case REQUEST_USER_LANGUAGE:
+        on_user_language(client, ok ? result : NULL);
+        break;
+    case REQUEST_SYSTEM_LANGUAGE:
+        if (ok && text(result, "language")) {
+            set_language(client, text(result, "language"));
+        }
+        break;
+    case REQUEST_TRANSLATIONS:
+        if (ok) {
+            ha_translations_set(&client->translations,
+                                cJSON_GetObjectItemCaseSensitive(result, "resources"));
+            changed(client, HA_CHANGED_TRANSLATIONS);
+        }
         break;
     case REQUEST_HISTORY:
         on_history(client, slot, ok ? result : NULL);
@@ -372,6 +408,9 @@ static void on_auth_ok(ha_client_t *client, const cJSON *message)
     changed(client, HA_CHANGED_STATE);
     request(client, REQUEST_DASHBOARDS, "lovelace/dashboards/list", NULL);
     load_dashboard(client);
+    cJSON *key = cJSON_CreateObject();
+    cJSON_AddStringToObject(key, "key", "language");
+    request(client, REQUEST_USER_LANGUAGE, "frontend/get_user_data", key);
 }
 
 static void handle(ha_client_t *client, const cJSON *message)
@@ -417,6 +456,7 @@ void ha_client_free(ha_client_t *client)
     drop_registries(client);
     ha_dashboard_clear(&client->dashboard);
     ha_entities_clear(&client->entities);
+    ha_translations_clear(&client->translations);
     for (size_t i = 0; i < HA_MAX_HISTORIES; i++) {
         ha_client_drop_history(client, i);
     }
@@ -696,6 +736,27 @@ void ha_client_load_history(ha_client_t *client, size_t slot, char *const *ids,
             history->loading = true;
         }
     }
+}
+
+void ha_client_load_translations(ha_client_t *client, const char *language)
+{
+    /* All domains together would be several megabytes. */
+    static const char *const domains[] = {
+        "alarm_control_panel", "automation",    "binary_sensor", "button",
+        "calendar",            "climate",       "cover",         "device_tracker",
+        "fan",                 "humidifier",    "input_boolean", "lawn_mower",
+        "light",               "lock",          "media_player",  "person",
+        "remote",              "schedule",      "script",        "siren",
+        "sun",                 "switch",        "timer",         "update",
+        "vacuum",              "valve",         "water_heater",  "weather"};
+    cancel(client, REQUEST_TRANSLATIONS);
+    cJSON *message = cJSON_CreateObject();
+    cJSON_AddStringToObject(message, "language", language);
+    cJSON_AddStringToObject(message, "category", "entity_component");
+    cJSON_AddItemToObject(
+        message, "integration",
+        cJSON_CreateStringArray(domains, sizeof(domains) / sizeof(domains[0])));
+    request(client, REQUEST_TRANSLATIONS, "frontend/get_translations", message);
 }
 
 bool ha_can_toggle(const char *id)

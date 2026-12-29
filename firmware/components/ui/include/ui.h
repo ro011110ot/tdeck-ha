@@ -55,7 +55,16 @@ typedef struct {
     void (*clean_file)(void);  /* Removes the secrets from the file. */
     void (*reset)(void);       /* Deletes all settings and restarts. */
     void (*set_brightness)(int level);
+    /* Reads the language file of this code from the SD card -> ui_set_language(). Also
+     * remembers the code for the next start. */
+    void (*load_language)(const char *code);
 } ui_platform_t;
+
+/* Before ui_create(): the language of the last start, the language files on the SD card and
+ * layout.json. json may be NULL. Both return false if the file is not valid. */
+bool ui_set_language(const char *code, const char *json);
+void ui_add_language(const char *code);
+bool ui_load_layout(const char *json, char error[CONFIG_ERROR_SIZE]);
 
 /* Call everything with the UI lock held. Starts the setup if config is not complete. */
 void ui_create(ha_client_t *client, const ui_platform_t *platform,

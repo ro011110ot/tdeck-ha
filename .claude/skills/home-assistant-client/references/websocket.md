@@ -41,3 +41,13 @@ An empty `entity_ids` list means **all entities**. Never subscribe with an empty
 
 `lu` is left out when it equals `lc`. `c` is a string or an object; ignore it. The first event is a full `a` snapshot; after a
 reconnect, replace the old state with it.
+
+## Language
+
+Checked in core 2026.12.3 (`frontend/storage.py`, `frontend/__init__.py`):
+
+- `frontend/get_user_data` with `key: language` returns `{"value": {"language": "de"}}`, or
+  `null` if the user never chose one. Then use `language` from `get_config`.
+- `frontend/get_translations` with `language`, `category: entity_component` and a list
+  `integration` returns `{"resources": {"component.light.entity_component._.state.on": ...}}`.
+  Instead of `_` there can be a device class. Always send `integration`.

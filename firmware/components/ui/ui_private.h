@@ -9,23 +9,38 @@ LV_FONT_DECLARE(font_text_20)
 LV_FONT_DECLARE(font_icon_16)
 LV_FONT_DECLARE(font_icon_24)
 
-#define COLOR_BACKGROUND lv_color_hex(0x0E1116)
-#define COLOR_SURFACE lv_color_hex(0x1D242E)
-#define COLOR_PRESSED lv_color_hex(0x2C3745)
-#define COLOR_TEXT lv_color_hex(0xE8EDF2)
-#define COLOR_DIM lv_color_hex(0x9AA8B6)
-#define COLOR_FOCUS lv_color_hex(0x4DA3FF)
-#define COLOR_ACTIVE lv_color_hex(0xFFC247)
-#define COLOR_GOOD lv_color_hex(0x4CC38A)
-#define COLOR_WARNING lv_color_hex(0xFFB020)
-#define COLOR_ERROR lv_color_hex(0xFF6B6B)
+typedef enum {
+    UI_COLOR_BACKGROUND,
+    UI_COLOR_SURFACE,
+    UI_COLOR_PRESSED,
+    UI_COLOR_TEXT,
+    UI_COLOR_DIM,
+    UI_COLOR_FOCUS,
+    UI_COLOR_ACTIVE,
+    UI_COLOR_GOOD,
+    UI_COLOR_WARNING,
+    UI_COLOR_ERROR,
+    UI_COLOR_COUNT,
+} ui_color_t;
+
+#define COLOR_BACKGROUND ui_color(UI_COLOR_BACKGROUND)
+#define COLOR_SURFACE ui_color(UI_COLOR_SURFACE)
+#define COLOR_PRESSED ui_color(UI_COLOR_PRESSED)
+#define COLOR_TEXT ui_color(UI_COLOR_TEXT)
+#define COLOR_DIM ui_color(UI_COLOR_DIM)
+#define COLOR_FOCUS ui_color(UI_COLOR_FOCUS)
+#define COLOR_ACTIVE ui_color(UI_COLOR_ACTIVE)
+#define COLOR_GOOD ui_color(UI_COLOR_GOOD)
+#define COLOR_WARNING ui_color(UI_COLOR_WARNING)
+#define COLOR_ERROR ui_color(UI_COLOR_ERROR)
 
 #define SCREEN_WIDTH 320
 #define SCREEN_HEIGHT 240
 #define BAR_HEIGHT 22
 #define GAP 6
 #define FULL_WIDTH (SCREEN_WIDTH - 2 * GAP)
-#define HALF_WIDTH ((FULL_WIDTH - GAP) / 2)
+#define DEFAULT_TILE_HEIGHT 46
+#define UI_DEFAULT_DASHBOARD "lovelace" /* Its name in layout.json. */
 
 /* Building blocks from ui.c. */
 lv_obj_t *ui_box(lv_obj_t *parent); /* Invisible container. */
@@ -57,6 +72,38 @@ void ui_run_toggle(const char *entity_id, const char *name);
 /* True while the shown items may already be freed. */
 bool ui_view_is_outdated(void);
 
+/* ui_language.c */
+/* Translates a text of the user interface. All literals that are shown go through this;
+ * tools/check_languages.py finds the ones without a translation. */
+const char *tr(const char *text);
+/* Marks a text in a table that is translated later. */
+#define N_(text) text
+/* For "field: reason". Uses buffer if only the reason has a translation. */
+const char *ui_translate_error(const char *text, char *buffer, size_t size);
+char ui_decimal_point(void);
+void ui_language_create(ha_client_t *client);
+/* "de" and "de-CH" are the same. */
+bool ui_same_language(const char *a, const char *b);
+const char *ui_language(void);
+/* All languages that can be chosen, then NULL. */
+const char *ui_language_option(size_t index);
+/* Texts of Home Assistant. NULL if there is none. */
+const char *ui_translate_state(const ha_entity_t *entity);
+/* kind is "state" or "state_attributes.NAME.state". */
+const char *ui_translate_value(const char *entity_id, const char *kind,
+                               const char *value);
+/* Implemented in ui.c: shows everything again. */
+void ui_language_changed(void);
+
+/* ui_layout.c */
+lv_color_t ui_color(ui_color_t color);
+void ui_layout_select(const char *url_path); /* NULL: the default dashboard. */
+int32_t ui_tile_width(void);
+int32_t ui_tile_height(void);
+bool ui_layout_shows(const ha_item_t *item);
+/* Names of the dashboards in the menu, then NULL. No names at all: show every one. */
+const char *ui_menu_entry(size_t index);
+
 /* ui_chart.c */
 void ui_charts_create(ha_client_t *client);
 void ui_charts_update(void);
@@ -83,6 +130,10 @@ void ui_setup_create(ha_client_t *client, const ui_platform_t *platform,
 void ui_setup_open_settings(void);
 /* Call after the state of the client or the connection changed. */
 void ui_setup_update(void);
+/* Opens the page again that is shown now, if it belongs to the setup. */
+void ui_setup_language_changed(void);
+/* The language of Home Assistant became known. */
+void ui_setup_apply_language(void);
 /* Returns true if a text is being edited and took the key. */
 bool ui_setup_character(char character);
 bool ui_setup_is_done(void);

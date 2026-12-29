@@ -130,6 +130,7 @@
 {"timer-outline", "\xf3\xb0\x94\x9b"},
 {"toggle-switch", "\xf3\xb0\x94\xa1"},
 {"toggle-switch-off", "\xf3\xb0\x94\xa2"},
+{"translate", "\xf3\xb0\x97\x8a"},
 {"trash-can", "\xf3\xb0\xa9\xb9"},
 {"upload", "\xf3\xb0\x95\x92"},
 {"vibrate", "\xf3\xb0\x95\xa6"},

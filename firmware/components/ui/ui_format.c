@@ -7,6 +7,8 @@
 #include <string.h>
 #include <time.h>
 
+#include "ui_private.h"
+
 typedef struct {
     const char *name;
     const char *utf8;
@@ -155,21 +157,25 @@ void ui_number_text(double value, char *buffer, size_t size)
     if (strcmp(buffer, "-0") == 0) {
         snprintf(buffer, size, "0");
     }
+    char *point = strchr(buffer, '.');
+    if (point) {
+        *point = ui_decimal_point();
+    }
 }
 
 static const char *binary_text(const char *device_class, bool on)
 {
     static const choice_t texts[] = {
-        {"door", "Closed", "Open"},       {"garage_door", "Closed", "Open"},
-        {"window", "Closed", "Open"},     {"opening", "Closed", "Open"},
-        {"motion", "Clear", "Detected"},  {"occupancy", "Clear", "Detected"},
-        {"smoke", "Clear", "Detected"},   {"moisture", "Dry", "Wet"},
-        {"problem", "OK", "Problem"},     {"connectivity", "Disconnected", "Connected"},
-        {"presence", "Away", "Home"},     {"lock", "Locked", "Unlocked"},
-        {"battery", "Normal", "Low"},     {"plug", "Unplugged", "Plugged in"},
+        {"door", N_("Closed"), N_("Open")},       {"garage_door", N_("Closed"), N_("Open")},
+        {"window", N_("Closed"), N_("Open")},     {"opening", N_("Closed"), N_("Open")},
+        {"motion", N_("Clear"), N_("Detected")},  {"occupancy", N_("Clear"), N_("Detected")},
+        {"smoke", N_("Clear"), N_("Detected")},   {"moisture", N_("Dry"), N_("Wet")},
+        {"problem", N_("OK"), N_("Problem")},     {"connectivity", N_("Disconnected"), N_("Connected")},
+        {"presence", N_("Away"), N_("Home")},     {"lock", N_("Locked"), N_("Unlocked")},
+        {"battery", N_("Normal"), N_("Low")},     {"plug", N_("Unplugged"), N_("Plugged in")},
     };
     const char *text = CHOOSE(texts, device_class, on);
-    return text ? text : on ? "On" : "Off";
+    return tr(text ? text : on ? "On" : "Off");
 }
 
 void ui_make_readable(char *text)
@@ -182,7 +188,7 @@ void ui_make_readable(char *text)
 
 static void climate_text(const ha_entity_t *entity, char *buffer, size_t size)
 {
-    char current[16] = "?", target[16], high[16], mode[24];
+    char current[16] = "?", target[16], high[16], mode[40];
     double low = ha_entity_number(entity, "target_temp_low", NAN);
     double top = ha_entity_number(entity, "target_temp_high", NAN);
     bool off = strcmp(entity->state, "off") == 0;
@@ -196,8 +202,11 @@ static void climate_text(const ha_entity_t *entity, char *buffer, size_t size)
         ui_number_text(top, high, sizeof(high));
         snprintf(buffer, size, "%s° / %s-%s°", current, target, high);
     } else if (off || isnan(wanted)) {
-        snprintf(mode, sizeof(mode), "%.23s", entity->state);
-        ui_make_readable(mode);
+        const char *text = ui_translate_state(entity);
+        snprintf(mode, sizeof(mode), "%s", text ? text : entity->state);
+        if (!text) {
+            ui_make_readable(mode);
+        }
         snprintf(buffer, size, "%s° %s", current, mode);
     } else {
         ui_number_text(wanted, target, sizeof(target));
@@ -232,7 +241,7 @@ static bool local_time_text(const char *iso, char *buffer, size_t size)
 void ui_state_text(const ha_entity_t *entity, char *buffer, size_t size)
 {
     if (!entity) {
-        snprintf(buffer, size, "Not found");
+        snprintf(buffer, size, "%s", tr("Not found"));
         return;
     }
     const char *state = entity->state;
@@ -250,16 +259,27 @@ void ui_state_text(const ha_entity_t *entity, char *buffer, size_t size)
         snprintf(buffer, size, "%d %%", (int)lround(brightness * 100 / 255));
         return;
     }
+    if (ha_id_has_domain(entity->id, "scene") || ha_id_has_domain(entity->id, "button") ||
+        ha_id_has_domain(entity->id, "input_button")) {
+        snprintf(buffer, size, "%s", strcmp(state, "unavailable") ? tr("Press") : tr("Unavailable"));
+        return;
+    }
+    if (special) {
+        snprintf(buffer, size, "%s",
+                 state[3] == 'v' ? tr("Unavailable") : tr("Unknown"));
+        return;
+    }
+    const char *translated =
+        ha_id_has_domain(entity->id, "sensor") ? NULL : ui_translate_state(entity);
+    if (translated) {
+        snprintf(buffer, size, "%s", translated);
+        return;
+    }
     if (strcmp(state, "on") == 0 || strcmp(state, "off") == 0) {
         snprintf(buffer, size, "%s",
                  binary_text(ha_id_has_domain(entity->id, "binary_sensor") ? device_class
                                                                            : NULL,
                              state[1] == 'n'));
-        return;
-    }
-    if (ha_id_has_domain(entity->id, "scene") || ha_id_has_domain(entity->id, "button") ||
-        ha_id_has_domain(entity->id, "input_button")) {
-        snprintf(buffer, size, "%s", strcmp(state, "unavailable") ? "Press" : "Unavailable");
         return;
     }
     /* "07:30:00" and "2026-12-28 07:30:00" without seconds. */
@@ -282,7 +302,7 @@ void ui_state_text(const ha_entity_t *entity, char *buffer, size_t size)
     }
     snprintf(buffer, size, "%s", state);
     /* States such as "not_home" are identifiers, free text of sensors is not. */
-    if (special || !ha_id_has_domain(entity->id, "sensor")) {
+    if (!ha_id_has_domain(entity->id, "sensor")) {
         ui_make_readable(buffer);
     }
 }

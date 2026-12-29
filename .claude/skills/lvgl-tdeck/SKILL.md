@@ -6,7 +6,8 @@ description: LVGL 9.6.1 user interface work for the 320x240 T-Deck Plus. Use whe
 # LVGL 9.6.1 on the T-Deck Plus
 
 Verified 2026-12-28 against `lvgl/lvgl` 9.6.1 and `espressif/esp_lvgl_port` 2.9.3
-sources. Setup, dashboards and switching were device tested 2026-12-29.
+sources. Setup, dashboards, control pages and graphs were device tested
+2026-12-29; languages and layout file in the simulator only.
 
 ## Rules
 
@@ -18,7 +19,10 @@ sources. Setup, dashboards and switching were device tested 2026-12-29.
 - Everything must work by touch **and** by trackball and keyboard. Create
   everything that can be activated with `ui_target()`. Targets marked with
   `ui_make_adjustable()` get left and right as `LV_EVENT_KEY`; Enter types the value.
-- UI strings are English; entity names and states from HA can contain umlauts.
+- Write UI strings in English inside `tr("...")`, or `N_("...")` in tables, and add the
+  German text to `components/ui/languages/de.json`. `tools/check_languages.py` finds gaps.
+  Never translate names from HA. States come translated from HA (`ui_translate_state()`).
+- Colours and tile sizes come from `ui_layout.c` (`layout.json`), never use constants.
 - Delete screens that are left; keep only the visible view alive.
 
 ## References

@@ -14,6 +14,7 @@ The setup web page and the settings on the device change the same values.
 | `device.name` | Name shown on the device | `T-Deck` |
 | `device.pin` | 4 to 8 digits, protects the maintenance area | none |
 | `device.timezone` | POSIX time zone | Central Europe |
+| `device.language` | Code such as `de`, see [languages](languages.md). Empty: as in Home Assistant | empty |
 | `device.brightness` | 1 to 16 | 12 |
 | `device.display_timeout` | Seconds until the display turns off, 0: never | 60 |
 | `maintenance.enabled` | Show the maintenance area | `false` |

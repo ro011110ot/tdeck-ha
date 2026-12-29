@@ -1,3 +1,4 @@
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
@@ -28,12 +29,14 @@
 #define REQUEST_IMPORT (1u << 1)
 #define REQUEST_CLEAN (1u << 2)
 #define REQUEST_RESET (1u << 3)
+#define REQUEST_LANGUAGE (1u << 4)
 
 static const char *TAG = "main";
 
 static ha_client_t s_client;
 static TaskHandle_t s_main_task;
 static config_t s_settings; /* Protected by the UI lock. */
+static char s_language[CONFIG_LANGUAGE_SIZE]; /* Protected by the UI lock. */
 static config_t s_scratch;  /* Only used by the main task, too large for the stack. */
 
 /* --- Called by the user interface with the lock --- */
@@ -65,6 +68,12 @@ static void set_brightness(int level)
     input_set_display(level, s_settings.display_timeout_s);
 }
 
+static void load_language(const char *code)
+{
+    snprintf(s_language, sizeof(s_language), "%s", code);
+    xTaskNotify(s_main_task, REQUEST_LANGUAGE, eSetBits);
+}
+
 static const ui_platform_t s_platform = {
     .scan_wifi = network_scan_wifi,
     .find_servers = network_find_servers,
@@ -76,6 +85,7 @@ static const ui_platform_t s_platform = {
     .clean_file = clean_file,
     .reset = reset,
     .set_brightness = set_brightness,
+    .load_language = load_language,
 };
 
 /* --- Client callbacks --- */
@@ -137,6 +147,47 @@ static void import_now(void)
     board_ui_unlock();
 }
 
+static void load_language_now(void)
+{
+    char code[CONFIG_LANGUAGE_SIZE];
+    board_ui_lock();
+    memcpy(code, s_language, sizeof(code));
+    board_ui_unlock();
+    settings_save_last_language(code);
+    char *json = settings_read_language(code);
+    if (json) {
+        board_ui_lock();
+        if (strcmp(code, s_language) == 0 && !ui_set_language(code, json)) {
+            ui_show_message("The language file is not valid");
+        }
+        board_ui_unlock();
+        free(json);
+    }
+}
+
+/* Language and layout from the SD card. Call it before ui_create(). */
+static void load_look(char error[CONFIG_ERROR_SIZE])
+{
+    char code[CONFIG_LANGUAGE_SIZE];
+    if (s_settings.language[0]) {
+        memcpy(code, s_settings.language, sizeof(code));
+    } else {
+        settings_last_language(code);
+    }
+    settings_find_languages(ui_add_language);
+    char *language = settings_read_language(code);
+    ui_set_language(code, language);
+    free(language);
+    char *layout = settings_read_text("layout.json");
+    char reason[CONFIG_ERROR_SIZE] = "";
+    if (layout && !ui_load_layout(layout, reason)) {
+        snprintf(error, CONFIG_ERROR_SIZE, "layout.json: %.*s", CONFIG_ERROR_SIZE - 14,
+                 reason);
+        ESP_LOGE(TAG, "%s", error);
+    }
+    free(layout);
+}
+
 static void handle_requests(uint32_t requests)
 {
     if (requests & REQUEST_SAVE) {
@@ -148,6 +199,9 @@ static void handle_requests(uint32_t requests)
     if (requests & REQUEST_CLEAN) {
         show_message(settings_clean_file() ? "The file contains no secrets any more"
                                            : "The file could not be changed");
+    }
+    if (requests & REQUEST_LANGUAGE) {
+        load_language_now();
     }
     if (requests & REQUEST_RESET) {
         settings_reset();
@@ -232,7 +286,9 @@ void app_main(void)
     network_init(&config);
     ha_client_init(&s_client, &config, s_settings.token);
 
+    char layout_error[CONFIG_ERROR_SIZE] = "";
     board_ui_lock();
+    load_look(layout_error);
     ha_client_set_enabled(&s_client, false);
     ha_client_select_dashboard(&s_client,
                                s_settings.dashboard[0] ? s_settings.dashboard : NULL);
@@ -241,6 +297,9 @@ void app_main(void)
     input_init();
     if (complete) {
         network_try_config(&s_settings);
+    }
+    if (layout_error[0]) {
+        ui_show_message(layout_error);
     }
     if (!storage_ok) {
         ui_show_message("The storage is not readable, settings cannot be saved");

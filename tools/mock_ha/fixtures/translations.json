@@ -1,0 +1,17 @@
+{
+ "de": {
+  "binary_sensor.entity_component.window.state.off": "Geschlossen (HA)",
+  "binary_sensor.entity_component._.state.off": "Aus",
+  "climate.entity_component._.state.heat": "Heizen",
+  "climate.entity_component._.state.heat_cool": "Heizen/Kühlen",
+  "climate.entity_component._.state.off": "Aus",
+  "climate.entity_component._.name": "Thermostat",
+  "climate.entity_component._.state_attributes.preset_mode.state.eco": "Sparmodus",
+  "climate.entity_component._.state_attributes.preset_mode.state.none": "Keine",
+  "lock.entity_component._.state.locked": "Verriegelt",
+  "media_player.entity_component._.state.playing": "Spielt"
+ },
+ "fr": {
+  "lock.entity_component._.state.locked": "Verrouillé"
+ }
+}

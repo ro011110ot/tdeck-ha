@@ -40,6 +40,11 @@ static const char *check_password(const char *text)
     return strlen(text) >= 8 ? NULL : "needs at least 8 characters";
 }
 
+static const char *check_language(const char *text)
+{
+    return config_check_language(text) ? NULL : "must be a language code such as de";
+}
+
 static const char *check_file(const char *text)
 {
     return strpbrk(text, "/\\") ? "must be a file name without a folder" : NULL;
@@ -68,6 +73,7 @@ static const field_t s_fields[] = {
     TEXT("device", "name", name, false, NULL),
     TEXT("device", "pin", pin, true, check_pin),
     TEXT("device", "timezone", timezone, false, NULL),
+    TEXT("device", "language", language, false, check_language),
     NUMBER("device", "brightness", brightness, 1, 16),
     NUMBER("device", "display_timeout", display_timeout_s, 0, 3600),
     {"maintenance", "enabled", FIELD_BOOL, offsetof(config_t, maintenance), 0, 0, 0, false,
@@ -294,4 +300,11 @@ bool config_websocket_url(const char *url, char *buffer, size_t size)
         snprintf(buffer, size, "%s://%.*s/api/websocket",
                  config_url_is_encrypted(url) ? "wss" : "ws", (int)length, host);
     return written > 0 && (size_t)written < size;
+}
+
+bool config_check_language(const char *code)
+{
+    return strlen(code) < CONFIG_LANGUAGE_SIZE &&
+           code[strspn(code, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ-0123456789")] ==
+               '\0';
 }

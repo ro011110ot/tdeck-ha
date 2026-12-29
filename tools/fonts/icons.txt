@@ -15,7 +15,8 @@ power-socket-de printer-3d radiator radiator-off refresh remote robot robot-vacu
 router-wireless script-text server shape shield-home skip-next skip-previous sleep
 smoke-detector snowflake sofa solar-power speaker speedometer sprinkler stop
 string-lights sun-wireless television thermometer thermostat thermostat-box timer-outline
-toggle-switch toggle-switch-off trash-can upload video vibrate volume-high
+toggle-switch toggle-switch-off trash-can
+translate upload video vibrate volume-high
 volume-off wall-sconce washing-machine water water-boiler water-percent
 weather-cloudy weather-night weather-partly-cloudy weather-rainy weather-sunny
 weather-sunset-down weather-sunset-up weather-windy wifi wifi-off window-closed

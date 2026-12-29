@@ -1,5 +1,6 @@
 #include "settings.h"
 
+#include <dirent.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -13,6 +14,9 @@
 #define NAMESPACE "tdeck_ha"
 #define KEY_CONFIG "config"
 #define KEY_FILE "file_crc"
+#define KEY_LANGUAGE "language"
+#define MAX_TEXT_BYTES (32 * 1024)
+#define LANGUAGE_FOLDER "languages"
 #define FOLDER BOARD_SD_PATH "/tdeck-ha/"
 #define FILE_PATH FOLDER "config.json"
 #define NEW_FILE_PATH FOLDER "config.new"
@@ -205,4 +209,63 @@ bool settings_clean_file(void)
     free(clean);
     free(text);
     return ok;
+}
+
+char *settings_read_text(const char *name)
+{
+    char path[80];
+    size_t length = 0;
+    snprintf(path, sizeof(path), FOLDER "%s", name);
+    return read_file(path, MAX_TEXT_BYTES, &length);
+}
+
+void settings_find_languages(void (*found)(const char *code))
+{
+    DIR *folder = opendir(FOLDER LANGUAGE_FOLDER);
+    struct dirent *entry;
+    while (folder && (entry = readdir(folder)) != NULL) {
+        const char *end = strstr(entry->d_name, ".json");
+        size_t length = end ? (size_t)(end - entry->d_name) : 0;
+        char code[CONFIG_LANGUAGE_SIZE];
+        if (length > 0 && length < sizeof(code) && !end[strlen(".json")]) {
+            memcpy(code, entry->d_name, length);
+            code[length] = '\0';
+            found(code);
+        }
+    }
+    if (folder) {
+        closedir(folder);
+    }
+}
+
+char *settings_read_language(const char *code)
+{
+    char name[40];
+    snprintf(name, sizeof(name), LANGUAGE_FOLDER "/%s.json", code);
+    return config_check_language(code) ? settings_read_text(name) : NULL;
+}
+
+void settings_last_language(char code[CONFIG_LANGUAGE_SIZE])
+{
+    strcpy(code, "en");
+    size_t size = CONFIG_LANGUAGE_SIZE;
+    nvs_handle_t nvs;
+    if (nvs_open(NAMESPACE, NVS_READONLY, &nvs) == ESP_OK) {
+        if (nvs_get_str(nvs, KEY_LANGUAGE, code, &size) != ESP_OK) {
+            strcpy(code, "en");
+        }
+        nvs_close(nvs);
+    }
+}
+
+void settings_save_last_language(const char *code)
+{
+    char old[CONFIG_LANGUAGE_SIZE];
+    settings_last_language(old);
+    nvs_handle_t nvs;
+    if (strcmp(old, code) != 0 && nvs_open(NAMESPACE, NVS_READWRITE, &nvs) == ESP_OK) {
+        ESP_ERROR_CHECK_WITHOUT_ABORT(nvs_set_str(nvs, KEY_LANGUAGE, code));
+        ESP_ERROR_CHECK_WITHOUT_ABORT(nvs_commit(nvs));
+        nvs_close(nvs);
+    }
 }

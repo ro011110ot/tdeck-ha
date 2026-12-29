@@ -49,7 +49,8 @@ on `supported_features`, `supported_color_modes` and the attributes.
 - A value is sent 500 ms after the last change, or when the page closes. For 3 s after that
   reported states do not overwrite it; then the state of Home Assistant wins.
 - `target_temp_low` with `target_temp_high`, and date with time, are sent together.
-- The mock applies these services in `changes()`. Simulator tested only (2026-12-29).
+- The mock applies these services in `changes()`. Light, climate and time were device
+  tested by the user 2026-12-29, the others in the simulator only.
 
 `name` may be a string, an object or a list. On `tile`, `name`, `hide_state` and
 `state_content` are deprecated but still occur.

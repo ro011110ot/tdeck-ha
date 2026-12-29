@@ -54,10 +54,40 @@
   <button>Save and test</button>
 </form>
 <script>
+  const german = {
+    "TDeck-HA setup": "TDeck-HA einrichten",
+    "Wi-Fi": "WLAN",
+    "Network": "Netz",
+    "Password": "Passwort",
+    "Open network without a password": "Offenes Netz ohne Passwort",
+    "Address": "Adresse",
+    "http:// is not encrypted. Others in the network can read the token.": "http:// ist nicht verschlüsselt. Andere im Netz können das Token mitlesen.",
+    "Access token": "Zugriffstoken",
+    "Profile, Security, Long-lived access tokens. Best use a normal user without admin rights.": "Profil, Sicherheit, Langlebige Zugriffstoken. Am besten einen normalen Benutzer ohne Adminrechte verwenden.",
+    "Own CA certificate, optional": "Eigenes CA-Zertifikat, optional",
+    "Device": "Gerät",
+    "PIN, 4 to 8 digits, optional": "PIN, 4 bis 8 Ziffern, optional",
+    "Show the maintenance area": "Wartungsbereich anzeigen",
+    "Save and test": "Speichern und testen",
+    "Unchanged if empty": "Leer lassen: unverändert",
+    "Sending...": "Wird gesendet ...",
+    "The T-Deck does not answer. Are you still in its Wi-Fi?": "Das T-Deck antwortet nicht. Bist du noch in seinem WLAN?",
+    "The current settings could not be loaded.": "Die aktuellen Einstellungen konnten nicht geladen werden.",
+    "Saved. Continue on the T-Deck.": "Gespeichert. Weiter geht es auf dem T-Deck.",
+    "Wi-Fi name, address or token is missing": "WLAN-Name, Adresse oder Token fehlt"
+  };
+  const tr = (text) =>
+    (navigator.language.startsWith("de") && german[text.trim().replace(/\s+/g, " ")])
+    || text;
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  while (walker.nextNode()) {
+    const node = walker.currentNode;
+    if (node.parentNode.tagName !== "SCRIPT") node.data = tr(node.data);
+  }
   const form = document.getElementById("form");
   const result = document.getElementById("result");
   const url = form.elements["home_assistant.url"];
-  const show = (text, kind) => { result.textContent = text; result.className = kind; };
+  const show = (text, kind) => { result.textContent = tr(text); result.className = kind; };
   const checkUrl = () => {
     document.getElementById("insecure").hidden = !url.value.startsWith("http://");
   };
@@ -79,7 +109,7 @@
     }
     if (state.has_token) {
       for (const name of ["wifi.password", "home_assistant.token", "device.pin"]) {
-        form.elements[name].placeholder = "Unchanged if empty";
+        form.elements[name].placeholder = tr("Unchanged if empty");
       }
     }
     checkUrl();

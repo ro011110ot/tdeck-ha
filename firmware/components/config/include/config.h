@@ -7,6 +7,7 @@
 
 #define CONFIG_ERROR_SIZE 96
 #define CONFIG_MAX_JSON_BYTES 8192
+#define CONFIG_LANGUAGE_SIZE 12
 
 typedef struct {
     char wifi_ssid[33];
@@ -19,6 +20,7 @@ typedef struct {
     char name[33];
     char pin[9];
     char timezone[49]; /* POSIX format. */
+    char language[CONFIG_LANGUAGE_SIZE]; /* "de". Empty: as in Home Assistant. */
     int brightness;        /* 1 to 16 */
     int display_timeout_s; /* 0: always on */
     bool maintenance;
@@ -39,6 +41,8 @@ char *config_remove_secrets(const char *json, size_t length);
 bool config_has_secrets(const char *json, size_t length);
 
 bool config_check_url(const char *url);
+/* Letters and dashes only, so it can be used as a file name. Empty is allowed. */
+bool config_check_language(const char *code);
 bool config_url_is_encrypted(const char *url);
 /* "https://host/" becomes "wss://host/api/websocket". */
 bool config_websocket_url(const char *url, char *buffer, size_t size);

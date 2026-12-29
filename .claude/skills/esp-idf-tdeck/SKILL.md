@@ -10,8 +10,10 @@ Device tested 2026-12-28 by the user, installed through the Launcher: display co
 orientation, touch, backlight, keyboard, trackball directions, SD hot plug, battery voltage.
 Second test 2026-12-29: Wi-Fi, TLS with the certificate bundle, setup page, import from the
 SD card, NVS, trackball click, display timeout, reconnect after Wi-Fi loss, live values and
-switching. After 2 minutes 158 KB internal RAM and 7.5 MB PSRAM were free. Not confirmed
-yet: long press, removing secrets from the file, mDNS search, setup by keyboard, a run of
+switching. Third test the same day: long press, control pages, graphs, scrolling. After 5
+minutes 159 KB internal RAM (lowest 124) and 7.5 MB PSRAM were free. The compile time in
+the boot log is not updated by incremental builds, compare the ELF hash. Not confirmed
+yet: removing secrets from the file, mDNS search, setup by keyboard, a run of
 1 hour. One certificate error at the first setup was not explained. Update this after each
 hardware test.
 

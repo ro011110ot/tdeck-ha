@@ -54,6 +54,7 @@ static void test_errors_name_the_field(void)
     expect_error("{\"wifi\":{\"pasword\":\"x\"}}", "wifi.pasword: unknown field");
     expect_error("{\"wifi\":{\"ssid\":\"changed\",\"password\":\"short\"}}",
                  "wifi.password: needs at least 8");
+    expect_error("{\"device\":{\"language\":\"../x\"}}", "device.language");
     expect_error("{\"wifi\":{\"ssid\":1}}", "wifi.ssid: must be a text");
     expect_error("{\"wifi\":{\"ssid\":\"123456789012345678901234567890123\"}}",
                  "longer than 32");

@@ -111,7 +111,7 @@ void ui_open_text(const char *title, const char *hint, const char *initial, size
     s_text.label = ui_label(box, &font_text_14, COLOR_TEXT);
     lv_obj_set_width(s_text.label, FULL_WIDTH - 18);
     s_text.error = ui_add_text(page, "", COLOR_ERROR);
-    ui_set_focus(ui_add_row(page, "check", "Continue", on_text_submit, NULL));
+    ui_set_focus(ui_add_row(page, "check", tr("Continue"), on_text_submit, NULL));
     ui_add_text(page, hint, COLOR_DIM);
     show_text();
 }
@@ -171,8 +171,8 @@ static void on_dashboard(lv_event_t *event)
     ui_pop_all_pages();
     ha_client_select_dashboard(s_client, path);
     if (s_draft_from_file) {
-        ui_ask("Setup is complete.\n\nRemove password, token and PIN from the file on the "
-               "SD card?",
+        ui_ask(tr("Setup is complete.\n\nRemove password, token and PIN from the file on the "
+               "SD card?"),
                clean_file);
     }
 }
@@ -183,12 +183,13 @@ static void open_dashboards(void)
     if (!page) {
         return;
     }
-    ui_add_text(page, "Connected. Choose the dashboard for the start:", COLOR_GOOD);
+    ui_add_text(page, tr("Connected. Choose the dashboard for the start:"), COLOR_GOOD);
     lv_obj_t *focus = NULL;
     for (size_t i = 0; i < s_client->dashboard_count; i++) {
         const ha_dashboard_info_t *info = &s_client->dashboards[i];
         const char *path = info->url_path ? info->url_path : "";
-        lv_obj_t *row = ui_add_row(page, "chevron-right", info->title, on_dashboard,
+        const char *title = info->url_path ? info->title : tr("Overview");
+        lv_obj_t *row = ui_add_row(page, "chevron-right", title, on_dashboard,
                                    (void *)(uintptr_t)i);
         if (!focus || strcmp(path, s_draft.dashboard) == 0) {
             focus = row;
@@ -201,16 +202,16 @@ static const char *wifi_text(void)
 {
     switch (s_wifi) {
     case UI_NET_CONNECTED:
-        return "Wi-Fi: connected";
+        return tr("Wi-Fi: connected");
     case UI_NET_NOT_FOUND:
-        return "Wi-Fi: network not found, still trying";
+        return tr("Wi-Fi: network not found, still trying");
     case UI_NET_WRONG_PASSWORD:
-        return "Wi-Fi: login failed, check the password";
+        return tr("Wi-Fi: login failed, check the password");
     case UI_NET_OFF:
     case UI_NET_CONNECTING:
         break;
     }
-    return "Wi-Fi: connecting...";
+    return tr("Wi-Fi: connecting...");
 }
 
 static void update_test(void)
@@ -225,16 +226,16 @@ static void update_test(void)
     const char *text = "";
     bool bad = false;
     if (s_client->state == HA_BAD_TOKEN) {
-        text = "Home Assistant: token rejected. Go back and enter a valid one.";
+        text = tr("Home Assistant: token rejected. Go back and enter a valid one.");
         bad = true;
     } else if (s_client->state == HA_ONLINE) {
-        text = "Home Assistant: loading dashboards...";
+        text = tr("Home Assistant: loading dashboards...");
     } else if (s_wifi == UI_NET_CONNECTED && s_link_error[0]) {
-        lv_label_set_text_fmt(s_test.link, "Home Assistant: %s", s_link_error);
+        lv_label_set_text_fmt(s_test.link, "Home Assistant: %s", tr(s_link_error));
         lv_obj_set_style_text_color(s_test.link, COLOR_ERROR, 0);
         return;
     } else if (s_wifi == UI_NET_CONNECTED) {
-        text = "Home Assistant: connecting...";
+        text = tr("Home Assistant: connecting...");
     }
     lv_label_set_text(s_test.link, text);
     lv_obj_set_style_text_color(s_test.link, bad ? COLOR_ERROR : COLOR_TEXT, 0);
@@ -253,16 +254,16 @@ static void open_test(void)
     }
     s_test.page = page;
     s_link_error[0] = '\0';
-    ui_add_heading(page, "Connection test");
+    ui_add_heading(page, tr("Connection test"));
     ui_add_text(page, s_draft.url, COLOR_TEXT);
     s_test.wifi = ui_add_text(page, "", COLOR_TEXT);
     s_test.link = ui_add_text(page, "", COLOR_TEXT);
     if (!config_url_is_encrypted(s_draft.url)) {
-        ui_add_text(page, "Warning: http:// is not encrypted. Others in the network can read "
-                          "the token.",
+        ui_add_text(page, tr("Warning: http:// is not encrypted. Others in the network can read "
+                          "the token."),
                     COLOR_WARNING);
     }
-    ui_set_focus(ui_add_row(page, "refresh", "Try again", on_retry, NULL));
+    ui_set_focus(ui_add_row(page, "refresh", tr("Try again"), on_retry, NULL));
     s_draft_in_use = true;
     s_platform->try_config(&s_draft);
     update_test();
@@ -273,7 +274,7 @@ static void open_test(void)
 static const char *accept_token(const char *text)
 {
     if (!text[0]) {
-        return "Please enter the token";
+        return tr("Please enter the token");
     }
     snprintf(s_draft.token, sizeof(s_draft.token), "%s", text);
     return NULL;
@@ -281,15 +282,15 @@ static const char *accept_token(const char *text)
 
 static void open_token(void)
 {
-    ui_open_text("Access token", "Home Assistant: Profile, Security, Long-lived access tokens. "
-                              "Best use a normal user without admin rights.",
+    ui_open_text(tr("Access token"), tr("Home Assistant: Profile, Security, Long-lived access tokens. "
+                              "Best use a normal user without admin rights."),
               s_draft.token, sizeof(s_draft.token) - 1, accept_token, open_test);
 }
 
 static const char *accept_url(const char *text)
 {
     if (!config_check_url(text)) {
-        return "Must look like https://host:8123";
+        return tr("Must look like https://host:8123");
     }
     snprintf(s_draft.url, sizeof(s_draft.url), "%s", text);
     return NULL;
@@ -298,7 +299,7 @@ static const char *accept_url(const char *text)
 static void on_manual_url(lv_event_t *event)
 {
     if (!ui_is_hold(event)) {
-        ui_open_text("Address of Home Assistant", "The same address as in the browser",
+        ui_open_text(tr("Address of Home Assistant"), tr("The same address as in the browser"),
                   s_draft.url[0] ? s_draft.url : "https://", sizeof(s_draft.url) - 1,
                   accept_url, open_token);
     }
@@ -327,8 +328,8 @@ static void update_server_page(void)
     lv_label_set_text(s_servers.status, s_wifi != UI_NET_CONNECTED
                                             ? wifi_text()
                                         : s_servers.count > 0
-                                            ? "Found in your network:"
-                                            : "Searching in your network...");
+                                            ? tr("Found in your network:")
+                                            : tr("Searching in your network..."));
     lv_obj_set_style_text_color(s_servers.status, failed ? COLOR_ERROR : COLOR_DIM, 0);
 }
 
@@ -342,7 +343,7 @@ static void open_server(void)
     s_servers.count = 0;
     s_servers.searching = false;
     ui_add_heading(page, "Home Assistant");
-    ui_set_focus(ui_add_row(page, "home-assistant", "Enter the address", on_manual_url,
+    ui_set_focus(ui_add_row(page, "home-assistant", tr("Enter the address"), on_manual_url,
                             NULL));
     s_servers.status = ui_add_text(page, "", COLOR_DIM);
     /* Join the network already, the search needs it. */
@@ -378,7 +379,7 @@ void ui_server_found(const char *url)
 static const char *accept_password(const char *text)
 {
     if (text[0] && strlen(text) < 8) {
-        return "The password has at least 8 characters";
+        return tr("The password has at least 8 characters");
     }
     snprintf(s_draft.wifi_password, sizeof(s_draft.wifi_password), "%s", text);
     return NULL;
@@ -387,15 +388,15 @@ static const char *accept_password(const char *text)
 static void open_password(void)
 {
     char title[64];
-    snprintf(title, sizeof(title), "Password for %s", s_draft.wifi_ssid);
-    ui_open_text(title, "Leave it empty for an open network", "",
+    snprintf(title, sizeof(title), tr("Password for %s"), s_draft.wifi_ssid);
+    ui_open_text(title, tr("Leave it empty for an open network"), "",
               sizeof(s_draft.wifi_password) - 1, accept_password, open_server);
 }
 
 static const char *accept_ssid(const char *text)
 {
     if (!text[0]) {
-        return "Please enter the name";
+        return tr("Please enter the name");
     }
     snprintf(s_draft.wifi_ssid, sizeof(s_draft.wifi_ssid), "%s", text);
     return NULL;
@@ -404,7 +405,7 @@ static const char *accept_ssid(const char *text)
 static void on_other_network(lv_event_t *event)
 {
     if (!ui_is_hold(event)) {
-        ui_open_text("Name of the network", "Upper and lower case matter", "",
+        ui_open_text(tr("Name of the network"), tr("Upper and lower case matter"), "",
                   sizeof(s_draft.wifi_ssid) - 1, accept_ssid, open_password);
     }
 }
@@ -429,7 +430,7 @@ static void start_scan(void)
 {
     lv_obj_clean(s_scan.page);
     s_scan.count = 0;
-    ui_add_heading(s_scan.page, "Searching for networks...");
+    ui_add_heading(s_scan.page, tr("Searching for networks..."));
     s_platform->scan_wifi();
 }
 
@@ -469,19 +470,19 @@ void ui_networks_found(const ui_network_t *networks, size_t count)
     s_scan.count = count < MAX_NETWORKS ? count : MAX_NETWORKS;
     memcpy(s_scan.networks, networks, s_scan.count * sizeof(*networks));
     lv_obj_clean(s_scan.page);
-    ui_add_heading(s_scan.page, s_scan.count ? "Choose your network" : "No network found");
+    ui_add_heading(s_scan.page, s_scan.count ? tr("Choose your network") : tr("No network found"));
     lv_obj_t *first = NULL;
     for (size_t i = 0; i < s_scan.count; i++) {
         char text[64];
         snprintf(text, sizeof(text), "%s  (%d dBm%s)", s_scan.networks[i].ssid,
-                 s_scan.networks[i].rssi, s_scan.networks[i].open ? ", open" : "");
+                 s_scan.networks[i].rssi, s_scan.networks[i].open ? tr(", open") : "");
         lv_obj_t *row = ui_add_row(s_scan.page, "wifi", text, on_network,
                                    (void *)(uintptr_t)i);
         first = first ? first : row;
     }
     lv_obj_t *other =
-        ui_add_row(s_scan.page, "menu", "Other network", on_other_network, NULL);
-    ui_add_row(s_scan.page, "refresh", "Search again", on_rescan, NULL);
+        ui_add_row(s_scan.page, "menu", tr("Other network"), on_other_network, NULL);
+    ui_add_row(s_scan.page, "refresh", tr("Search again"), on_rescan, NULL);
     if (ui_top_page() == s_scan.page) {
         ui_set_focus(first ? first : other);
     }
@@ -502,7 +503,7 @@ static void open_portal(lv_event_t *event)
     }
     s_portal_page = ui_push_page(on_portal_closed);
     if (s_portal_page) {
-        ui_add_heading(s_portal_page, "Starting...");
+        ui_add_heading(s_portal_page, tr("Starting..."));
         s_platform->start_portal(&s_active);
     }
 }
@@ -526,18 +527,80 @@ void ui_portal_started(const char *ssid, const char *password, const char *addre
     lv_obj_t *steps = ui_label(s_portal_page, &font_text_12, COLOR_TEXT);
     lv_obj_set_width(steps, FULL_WIDTH - QR_SIZE - 12 - GAP);
     lv_label_set_text_fmt(steps,
-                          "1. Join this Wi-Fi with a phone or PC, by QR code or by hand:\n"
-                          "%s\n%s\n\n2. Open in the browser:\n%s",
+                          tr("1. Join this Wi-Fi with a phone or PC, by QR code or by hand:\n"
+                          "%s\n%s\n\n2. Open in the browser:\n%s"),
                           ssid, password, address);
-    ui_add_heading(s_portal_page, "This network exists only while this page is open.");
+    ui_add_heading(s_portal_page, tr("This network exists only while this page is open."));
+}
+
+/* --- Language --- */
+
+static void apply_language(void)
+{
+    const char *code = s_active.language[0]    ? s_active.language
+                       : s_client->language[0] ? s_client->language
+                                               : ui_language();
+    if (strcmp(code, ui_language()) != 0) {
+        char copy[CONFIG_LANGUAGE_SIZE];
+        snprintf(copy, sizeof(copy), "%s", code);
+        if (ui_set_language(copy, NULL)) {
+            s_platform->load_language(copy); /* The file may change or add texts. */
+        }
+    }
+    ha_client_load_translations(s_client, ui_language());
+}
+
+void ui_setup_apply_language(void)
+{
+    apply_language();
+}
+
+static void on_language(lv_event_t *event)
+{
+    if (ui_is_hold(event)) {
+        return;
+    }
+    const char *code = lv_event_get_user_data(event);
+    snprintf(s_active.language, sizeof(s_active.language), "%s", code ? code : "");
+    snprintf(s_draft.language, sizeof(s_draft.language), "%s", s_active.language);
+    if (ui_setup_is_done()) {
+        s_platform->save_config(&s_active);
+    }
+    ui_pop_page();
+    ui_setup_language_changed();
+    apply_language();
+}
+
+static void open_languages(lv_event_t *event)
+{
+    lv_obj_t *page = ui_is_hold(event) ? NULL : ui_push_page(NULL);
+    if (!page) {
+        return;
+    }
+    static const char *const names[] = {"English", "Deutsch"};
+    ui_add_heading(page, tr("Language"));
+    bool automatic = !s_active.language[0];
+    lv_obj_t *focus = ui_add_row(page, automatic ? "check" : "chevron-right",
+                                 tr("Automatic"), on_language, NULL);
+    const char *code;
+    for (size_t i = 0; (code = ui_language_option(i)) != NULL; i++) {
+        bool chosen = strcmp(s_active.language, code) == 0;
+        lv_obj_t *row = ui_add_row(page, chosen ? "check" : "chevron-right",
+                                   i < 2 ? names[i] : code, on_language, (void *)code);
+        focus = chosen ? row : focus;
+    }
+    ui_set_focus(focus);
 }
 
 /* --- Start --- */
+
+static lv_obj_t *s_start_page;
 
 static void on_setup_closed(void)
 {
     s_setup_open = false;
     s_start_error = NULL;
+    s_start_page = NULL;
     memset(&s_draft, 0, sizeof(s_draft));
     if (s_draft_in_use) {
         s_draft_in_use = false;
@@ -566,21 +629,26 @@ static void open_start(void)
         return;
     }
     s_setup_open = true;
+    s_start_page = page;
     s_draft = s_active;
     s_draft_from_file = false;
-    ui_add_heading(page, "Connect to Wi-Fi and Home Assistant");
+    ui_add_heading(page, tr("Connect to Wi-Fi and Home Assistant"));
     ui_set_focus(
-        ui_add_row(page, "cast", "With a phone or PC (easiest)", open_portal, NULL));
-    ui_add_row(page, "remote", "On this device", on_start_wifi, NULL);
-    ui_add_row(page, "download", "File on the SD card", on_start_file, NULL);
+        ui_add_row(page, "cast", tr("With a phone or PC (easiest)"), open_portal, NULL));
+    ui_add_row(page, "remote", tr("On this device"), on_start_wifi, NULL);
+    ui_add_row(page, "download", tr("File on the SD card"), on_start_file, NULL);
+    ui_add_row(page, "translate", "Language / Sprache", open_languages, NULL);
     s_start_error = ui_add_text(page, "", COLOR_ERROR);
-    ui_add_text(page, "File: " CONFIG_PATH, COLOR_DIM);
+    char file[64];
+    snprintf(file, sizeof(file), tr("File: %s"), CONFIG_PATH);
+    ui_add_text(page, file, COLOR_DIM);
 }
 
 void ui_import_failed(const char *error)
 {
     if (s_start_error) {
-        lv_label_set_text(s_start_error, error);
+        char buffer[CONFIG_ERROR_SIZE + 64];
+        lv_label_set_text(s_start_error, ui_translate_error(error, buffer, sizeof(buffer)));
         lv_obj_scroll_to_view_recursive(s_start_error, LV_ANIM_OFF);
     } else {
         ui_show_message(error);
@@ -605,7 +673,7 @@ void ui_settings_received(const config_t *config, bool from_file)
     free(copy);
     s_draft_from_file = from_file;
     if (!config_is_complete(&s_draft)) {
-        ui_import_failed("Wi-Fi name, address or token is missing");
+        ui_import_failed(tr("Wi-Fi name, address or token is missing"));
         return;
     }
     open_test();
@@ -619,25 +687,25 @@ static void import_offered_file(void)
 
 void ui_offer_import(void)
 {
-    ui_ask("The settings file on the SD card was changed.\n\nImport it?",
+    ui_ask(tr("The settings file on the SD card was changed.\n\nImport it?"),
            import_offered_file);
 }
 
 /* --- Settings --- */
 
-static lv_obj_t *s_brightness_label, *s_timeout_label;
+static lv_obj_t *s_settings_page, *s_brightness_label, *s_timeout_label;
 
 static void show_settings(void)
 {
     if (!s_brightness_label) {
         return;
     }
-    lv_label_set_text_fmt(s_brightness_label, "Brightness: %d of 16", s_active.brightness);
+    lv_label_set_text_fmt(s_brightness_label, tr("Brightness: %d of 16"), s_active.brightness);
     if (s_active.display_timeout_s) {
-        lv_label_set_text_fmt(s_timeout_label, "Display off after %d s",
+        lv_label_set_text_fmt(s_timeout_label, tr("Display off after %d s"),
                               s_active.display_timeout_s);
     } else {
-        lv_label_set_text(s_timeout_label, "Display always on");
+        lv_label_set_text(s_timeout_label, tr("Display always on"));
     }
 }
 
@@ -686,7 +754,7 @@ static void on_start_dashboard(lv_event_t *event)
         const char *path = s_client->url_path;
         snprintf(s_active.dashboard, sizeof(s_active.dashboard), "%s", path ? path : "");
         s_platform->save_config(&s_active);
-        ui_show_message("The current dashboard is shown at the start");
+        ui_show_message(tr("The current dashboard is shown at the start"));
     }
 }
 
@@ -698,15 +766,15 @@ static void reset_now(void)
 static void on_reset(lv_event_t *event)
 {
     if (!ui_is_hold(event)) {
-        ui_ask("Delete all settings of this app, including Wi-Fi and token? The device "
-               "restarts. Other firmware is not affected.",
+        ui_ask(tr("Delete all settings of this app, including Wi-Fi and token? The device "
+               "restarts. Other firmware is not affected."),
                reset_now);
     }
 }
 
 static void on_settings_closed(void)
 {
-    s_brightness_label = s_timeout_label = NULL;
+    s_settings_page = s_brightness_label = s_timeout_label = NULL;
 }
 
 void ui_setup_open_settings(void)
@@ -715,19 +783,35 @@ void ui_setup_open_settings(void)
     if (!page) {
         return;
     }
-    ui_add_heading(page, "Settings");
-    lv_obj_t *row = ui_add_row(page, "wifi", "Wi-Fi and Home Assistant", on_connection, NULL);
+    s_settings_page = page;
+    ui_add_heading(page, tr("Settings"));
+    lv_obj_t *row = ui_add_row(page, "wifi", tr("Wi-Fi and Home Assistant"), on_connection, NULL);
     ui_set_focus(row);
     row = ui_add_row(page, "brightness-6", "", on_brightness, NULL);
     s_brightness_label = lv_obj_get_child(row, 1);
     row = ui_add_row(page, "timer-outline", "", on_timeout, NULL);
     s_timeout_label = lv_obj_get_child(row, 1);
-    ui_add_row(page, "home", "Use this dashboard at the start", on_start_dashboard, NULL);
-    ui_add_row(page, "trash-can", "Reset all settings", on_reset, NULL);
+    char text[48];
+    snprintf(text, sizeof(text), tr("Language: %s"),
+             s_active.language[0] ? s_active.language : tr("Automatic"));
+    ui_add_row(page, "translate", text, open_languages, NULL);
+    ui_add_row(page, "home", tr("Use this dashboard at the start"), on_start_dashboard, NULL);
+    ui_add_row(page, "trash-can", tr("Reset all settings"), on_reset, NULL);
     show_settings();
 }
 
 /* --- Interface to the frame --- */
+
+void ui_setup_language_changed(void)
+{
+    if (s_settings_page && ui_top_page() == s_settings_page) {
+        ui_pop_page();
+        ui_setup_open_settings();
+    } else if (s_start_page && ui_top_page() == s_start_page && !s_draft_in_use) {
+        ui_pop_page();
+        open_start();
+    }
+}
 
 void ui_set_connection(ui_net_state_t wifi, const char *link_error)
 {

@@ -278,7 +278,8 @@ static void hide_toast(lv_timer_t *timer)
 
 void ui_show_message(const char *text)
 {
-    lv_label_set_text(s_toast, text);
+    char buffer[CONFIG_ERROR_SIZE + 64];
+    lv_label_set_text(s_toast, ui_translate_error(text, buffer, sizeof(buffer)));
     lv_obj_set_hidden(s_toast, false);
     lv_obj_move_foreground(s_toast);
     lv_timer_reset(s_toast_timer);
@@ -316,7 +317,7 @@ static void on_answer(lv_event_t *event)
     if (s_question.confirmed) {
         s_question.confirmed();
     } else if (s_question.expired || (s_question.action && ui_view_is_outdated())) {
-        ui_show_message("The dashboard changed, please try again");
+        ui_show_message(tr("The dashboard changed, please try again"));
     } else {
         run_now(s_question.action, s_question.entity);
     }
@@ -338,8 +339,8 @@ static void ask(const char *text, const ha_action_t *action, const char *entity)
     lv_obj_set_style_pad_ver(label, 16, 0);
     lv_label_set_text(label, text);
     /* The safe answer comes first and gets the focus. */
-    ui_set_focus(ui_add_row(page, "close", "Cancel", on_answer, NULL));
-    ui_add_row(page, "check", "Confirm", on_answer, &s_question);
+    ui_set_focus(ui_add_row(page, "close", tr("Cancel"), on_answer, NULL));
+    ui_add_row(page, "check", tr("Confirm"), on_answer, &s_question);
 }
 
 void ui_ask(const char *text, void (*confirmed)(void))
@@ -356,7 +357,7 @@ void ui_run_toggle(const char *entity_id, const char *name)
         char text[128];
         const ha_entity_t *lock = ha_entities_find(&s_client->entities, entity_id);
         bool locked = lock && strcmp(lock->state, "locked") == 0;
-        snprintf(text, sizeof(text), "%s %s?", locked ? "Unlock" : "Lock", name);
+        snprintf(text, sizeof(text), locked ? tr("Unlock %s?") : tr("Lock %s?"), name);
         ask(text, NULL, entity_id);
     } else {
         run_now(NULL, entity_id);
@@ -375,7 +376,7 @@ static void navigate(const char *path)
             return;
         }
     }
-    ui_show_message("This link cannot be opened on the T-Deck");
+    ui_show_message(tr("This link cannot be opened on the T-Deck"));
 }
 
 void ui_run_action(const ha_action_t *action, const char *entity_id, const char *name)
@@ -388,7 +389,7 @@ void ui_run_action(const ha_action_t *action, const char *entity_id, const char 
         navigate(action->path);
         return;
     case HA_ACTION_UNSUPPORTED:
-        ui_show_message("This action is not available on the T-Deck");
+        ui_show_message(tr("This action is not available on the T-Deck"));
         return;
     case HA_ACTION_DEFAULT:
     case HA_ACTION_NONE:
@@ -400,7 +401,7 @@ void ui_run_action(const ha_action_t *action, const char *entity_id, const char 
     if (action->confirm) {
         char text[160];
         snprintf(text, sizeof(text), "%s",
-                 action->confirm_text ? action->confirm_text : "Run this action?");
+                 action->confirm_text ? action->confirm_text : tr("Run this action?"));
         ask(text, action, entity_id);
     } else if (action->type == HA_ACTION_TOGGLE) {
         ui_run_toggle(entity_id, name);
@@ -441,6 +442,17 @@ static bool same_path(const char *a, const char *b)
     return a == b || (a && b && strcmp(a, b) == 0);
 }
 
+/* Returns the row if this dashboard is shown now, otherwise NULL. */
+static lv_obj_t *add_dashboard_row(lv_obj_t *page, size_t index)
+{
+    const ha_dashboard_info_t *info = &s_client->dashboards[index];
+    bool shown = same_path(info->url_path, s_client->url_path);
+    lv_obj_t *row = ui_add_row(page, shown ? "check" : "chevron-right",
+                               info->url_path ? info->title : tr("Overview"),
+                               on_menu_dashboard, (void *)(uintptr_t)index);
+    return shown ? row : NULL;
+}
+
 static void open_menu(void)
 {
     if (s_top > 0) {
@@ -449,7 +461,7 @@ static void open_menu(void)
     lv_obj_t *page = ui_push_page(NULL);
     lv_obj_t *current = NULL;
     if (s_client->dashboard.count > 0) {
-        ui_add_heading(page, s_client->area_view ? "Areas" : "Views");
+        ui_add_heading(page, s_client->area_view ? tr("Areas") : tr("Views"));
     }
     for (size_t i = 0; i < s_client->dashboard.count; i++) {
         bool shown = i == s_client->view_index;
@@ -459,15 +471,21 @@ static void open_menu(void)
         current = shown ? row : current;
     }
     ui_add_heading(page, "Dashboards");
-    for (size_t i = 0; i < s_client->dashboard_count; i++) {
-        const ha_dashboard_info_t *info = &s_client->dashboards[i];
-        bool shown = same_path(info->url_path, s_client->url_path);
-        lv_obj_t *row = ui_add_row(page, shown ? "check" : "chevron-right", info->title,
-                                     on_menu_dashboard, (void *)(uintptr_t)i);
-        current = current ? current : shown ? row : NULL;
+    for (size_t i = 0; !ui_menu_entry(0) && i < s_client->dashboard_count; i++) {
+        lv_obj_t *row = add_dashboard_row(page, i);
+        current = current ? current : row;
     }
-    ui_add_heading(page, "Device");
-    ui_add_row(page, "cog", "Settings", on_menu_settings, NULL);
+    for (size_t entry = 0; ui_menu_entry(entry); entry++) {
+        for (size_t i = 0; i < s_client->dashboard_count; i++) {
+            const char *path = s_client->dashboards[i].url_path;
+            if (strcmp(path ? path : UI_DEFAULT_DASHBOARD, ui_menu_entry(entry)) == 0) {
+                lv_obj_t *row = add_dashboard_row(page, i);
+                current = current ? current : row;
+            }
+        }
+    }
+    ui_add_heading(page, tr("Device"));
+    ui_add_row(page, "cog", tr("Settings"), on_menu_settings, NULL);
     ui_set_focus(current);
 }
 
@@ -551,25 +569,25 @@ static const char *notice_text(void)
 {
     const ha_view_t *view = ha_client_view(s_client);
     if (!ui_setup_is_done()) {
-        return "This device is not set up yet.\n\n"
-               "Open the menu and choose Settings.";
+        return tr("This device is not set up yet.\n\n"
+               "Open the menu and choose Settings.");
     }
     switch (s_client->state) {
     case HA_BAD_TOKEN:
-        return "Home Assistant rejected the access token.\n\n"
-               "Create a new token and enter it under Settings.";
+        return tr("Home Assistant rejected the access token.\n\n"
+               "Create a new token and enter it under Settings.");
     case HA_OFFLINE:
     case HA_CONNECTING:
     case HA_AUTHENTICATING:
-        return view ? NULL : "Connecting to Home Assistant...";
+        return view ? NULL : tr("Connecting to Home Assistant...");
     case HA_ONLINE:
         break;
     }
     if (s_client->loading) {
-        return view ? NULL : "Loading dashboard...";
+        return view ? NULL : tr("Loading dashboard...");
     }
-    return !view               ? "This dashboard cannot be shown"
-           : view->count == 0 ? "This view is empty"
+    return !view               ? tr("This dashboard cannot be shown")
+           : view->count == 0 ? tr("This view is empty")
                               : NULL;
 }
 
@@ -602,9 +620,20 @@ bool ui_view_is_outdated(void)
     return s_changes & HA_CHANGED_VIEW;
 }
 
+void ui_language_changed(void)
+{
+    if (s_client) { /* Not before ui_create(). */
+        s_changes |= HA_CHANGED_VIEW;
+        ui_setup_language_changed();
+    }
+}
+
 static void refresh(lv_timer_t *timer)
 {
     LV_UNUSED(timer);
+    if (s_changes & HA_CHANGED_LANGUAGE) {
+        ui_setup_apply_language();
+    }
     unsigned changes = s_changes;
     s_changes = 0;
     if (changes & HA_CHANGED_VIEW) {
@@ -614,10 +643,10 @@ static void refresh(lv_timer_t *timer)
         }
         ui_view_build(s_pages[0].root, s_client);
         lv_obj_scroll_to_y(s_pages[0].root, 0, LV_ANIM_OFF);
-    } else if (changes & HA_CHANGED_ENTITIES) {
+    } else if (changes & (HA_CHANGED_ENTITIES | HA_CHANGED_TRANSLATIONS)) {
         ui_view_update(s_client);
     }
-    if (changes & HA_CHANGED_ENTITIES) {
+    if (changes & (HA_CHANGED_ENTITIES | HA_CHANGED_TRANSLATIONS)) {
         ui_details_update();
     }
     if (changes & HA_CHANGED_HISTORY) {
@@ -702,6 +731,7 @@ void ui_create(ha_client_t *client, const ui_platform_t *platform,
                const config_t *config)
 {
     s_client = client;
+    ui_language_create(client);
     lv_obj_t *screen = lv_screen_active();
     lv_obj_set_style_bg_color(screen, COLOR_BACKGROUND, 0);
     lv_obj_set_scrollable(screen, false);

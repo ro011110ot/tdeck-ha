@@ -46,8 +46,8 @@ static void draw(size_t slot)
     if (s_charts[slot].note) {
         lv_obj_set_hidden(s_charts[slot].note, found);
         lv_label_set_text(s_charts[slot].note, history && history->done
-                                                   ? "No history available"
-                                                   : "Loading history...");
+                                                   ? tr("No history available")
+                                                   : tr("Loading history..."));
     }
     if (!found) {
         return;

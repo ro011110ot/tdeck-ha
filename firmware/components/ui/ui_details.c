@@ -49,18 +49,18 @@ static const struct {
     const char *label, *unit;
     bool bar; /* A touch in the middle sets the value by its position. */
 } s_kinds[CONTROL_COUNT] = {
-    [CONTROL_BRIGHTNESS] = {"Brightness", " %", true},
-    [CONTROL_COLOR_TEMP] = {"White", " K", true},
-    [CONTROL_TEMPERATURE] = {"Target", "°", false},
-    [CONTROL_LOW] = {"Heat to", "°", false},
-    [CONTROL_HIGH] = {"Cool to", "°", false},
-    [CONTROL_POSITION] = {"Position", " %", true},
-    [CONTROL_VOLUME] = {"Volume", " %", true},
-    [CONTROL_SPEED] = {"Speed", " %", true},
-    [CONTROL_NUMBER] = {"Value", "", false},
-    [CONTROL_DATE] = {"Date", "", false},
-    [CONTROL_HOUR] = {"Hour", "", false},
-    [CONTROL_MINUTE] = {"Minute", "", false},
+    [CONTROL_BRIGHTNESS] = {N_("Brightness"), " %", true},
+    [CONTROL_COLOR_TEMP] = {N_("White"), " K", true},
+    [CONTROL_TEMPERATURE] = {N_("Target"), "°", false},
+    [CONTROL_LOW] = {N_("Heat to"), "°", false},
+    [CONTROL_HIGH] = {N_("Cool to"), "°", false},
+    [CONTROL_POSITION] = {N_("Position"), " %", true},
+    [CONTROL_VOLUME] = {N_("Volume"), " %", true},
+    [CONTROL_SPEED] = {N_("Speed"), " %", true},
+    [CONTROL_NUMBER] = {N_("Value"), "", false},
+    [CONTROL_DATE] = {N_("Date"), "", false},
+    [CONTROL_HOUR] = {N_("Hour"), "", false},
+    [CONTROL_MINUTE] = {N_("Minute"), "", false},
 };
 
 typedef struct {
@@ -90,12 +90,12 @@ typedef struct {
 } choice_t;
 
 static const choice_t s_choices[] = {
-    {"climate", "hvac_modes", NULL, "Mode", "climate.set_hvac_mode", "hvac_mode"},
-    {"climate", "preset_modes", "preset_mode", "Preset", "climate.set_preset_mode",
+    {"climate", "hvac_modes", NULL, N_("Mode"), "climate.set_hvac_mode", "hvac_mode"},
+    {"climate", "preset_modes", "preset_mode", N_("Preset"), "climate.set_preset_mode",
      "preset_mode"},
-    {"input_select", "options", NULL, "Option", "input_select.select_option", "option"},
-    {"select", "options", NULL, "Option", "select.select_option", "option"},
-    {"media_player", "source_list", "source", "Source", "media_player.select_source",
+    {"input_select", "options", NULL, N_("Option"), "input_select.select_option", "option"},
+    {"select", "options", NULL, N_("Option"), "select.select_option", "option"},
+    {"media_player", "source_list", "source", N_("Source"), "media_player.select_source",
      "source"},
 };
 #define CHOICE_COUNT (sizeof(s_choices) / sizeof(s_choices[0]))
@@ -401,7 +401,10 @@ static void value_text(const control_t *control, char *buffer, size_t size)
         snprintf(buffer, size, "-");
     } else if (control->kind == CONTROL_DATE) {
         struct tm date = date_from_days(control->value);
-        strftime(buffer, size, "%a %d.%m.%Y", &date);
+        static const char *const days[] = {N_("Sun"), N_("Mon"), N_("Tue"), N_("Wed"),
+                                           N_("Thu"), N_("Fri"), N_("Sat")};
+        snprintf(buffer, size, "%s %02d.%02d.%d", tr(days[date.tm_wday]), date.tm_mday,
+                 date.tm_mon + 1, date.tm_year + 1900);
     } else if (control->kind == CONTROL_HOUR || control->kind == CONTROL_MINUTE) {
         snprintf(buffer, size, "%02d", (int)control->value);
     } else if (control->kind == CONTROL_COLOR_TEMP) {
@@ -418,10 +421,10 @@ static void show_control(control_t *control)
     const char *unit = s_kinds[control->kind].unit;
     if (control->kind == CONTROL_NUMBER) {
         const char *own = ha_entity_text(current_entity(), "unit_of_measurement");
-        lv_label_set_text_fmt(control->label, "%s: %s %s", s_kinds[control->kind].label,
+        lv_label_set_text_fmt(control->label, "%s: %s %s", tr(s_kinds[control->kind].label),
                               text, own ? own : "");
     } else {
-        lv_label_set_text_fmt(control->label, "%s: %s%s", s_kinds[control->kind].label,
+        lv_label_set_text_fmt(control->label, "%s: %s%s", tr(s_kinds[control->kind].label),
                               text, isnan(control->value) ? "" : unit);
     }
     if (control->bar) {
@@ -478,7 +481,7 @@ static const char *accept_value(const char *text)
         control_t *hour = find_control(CONTROL_HOUR), *minute = find_control(CONTROL_MINUTE);
         if (sscanf(text, "%2d:%2d%n", &a, &b, &used) != 2 || (size_t)used != length ||
             a < 0 || a > 23 || b < 0 || b > 59) {
-            return "Must look like 06:30";
+            return tr("Must look like 06:30");
         }
         if (hour && minute) {
             set_value(hour, a);
@@ -489,23 +492,28 @@ static const char *accept_value(const char *text)
     if (control->kind == CONTROL_DATE) {
         if (sscanf(text, "%2d.%2d.%4d%n", &a, &b, &c, &used) != 3 ||
             (size_t)used != length || a < 1 || a > 31 || b < 1 || b > 12 || c < 1970) {
-            return "Must look like 31.12.2026";
+            return tr("Must look like 31.12.2026");
         }
         double days = (double)days_from_date(c, b, a);
         if (date_from_days(days).tm_mday != a) {
-            return "This day does not exist";
+            return tr("This day does not exist");
         }
         set_value(control, days);
         return NULL;
     }
-    char *end;
-    double value = strtod(text, &end);
-    if (end == text || *end || !(value >= control->min && value <= control->max)) {
+    char number[16], *end;
+    snprintf(number, sizeof(number), "%s", text);
+    char *comma = strchr(number, ',');
+    if (comma) {
+        *comma = '.';
+    }
+    double value = strtod(number, &end);
+    if (end == number || *end || !(value >= control->min && value <= control->max)) {
         static char error[64];
         char min[16], max[16];
         ui_number_text(control->min, min, sizeof(min));
         ui_number_text(control->max, max, sizeof(max));
-        snprintf(error, sizeof(error), "Must be a number from %s to %s", min, max);
+        snprintf(error, sizeof(error), tr("Must be a number from %s to %s"), min, max);
         return error;
     }
     set_value(control, value);
@@ -519,11 +527,11 @@ static void after_typing(void)
 static void type_value(control_t *control)
 {
     char title[64];
-    const char *hint = "Type a number";
+    const char *hint = tr("Type a number");
     if (control->kind == CONTROL_HOUR || control->kind == CONTROL_MINUTE) {
-        hint = "Hours and minutes, for example 06:30";
+        hint = tr("Hours and minutes, for example 06:30");
     } else if (control->kind == CONTROL_DATE) {
-        hint = "Day, month and year, for example 31.12.2026";
+        hint = tr("Day, month and year, for example 31.12.2026");
     }
     s_details.typed = control;
     snprintf(title, sizeof(title), "%.60s", s_details.name);
@@ -663,8 +671,14 @@ static const char *current_option(const choice_t *choice, const ha_entity_t *ent
 static void option_text(const choice_t *choice, const char *option, char *buffer,
                         size_t size)
 {
-    snprintf(buffer, size, "%s", option);
-    if (strcmp(choice->domain, "climate") == 0) {
+    if (strcmp(choice->domain, "climate") != 0) {
+        snprintf(buffer, size, "%s", option);
+        return;
+    }
+    const char *text = ui_translate_value(
+        "climate.", choice->current ? "state_attributes.preset_mode.state" : "state", option);
+    snprintf(buffer, size, "%s", text ? text : option);
+    if (!text) {
         ui_make_readable(buffer);
     }
 }
@@ -695,7 +709,7 @@ static void on_choice(lv_event_t *event)
         return;
     }
     s_open_choice = choice;
-    ui_add_heading(page, choice->label);
+    ui_add_heading(page, tr(choice->label));
     const cJSON *option;
     lv_obj_t *focus = NULL;
     uintptr_t index = 0;
@@ -718,7 +732,7 @@ static void update_choices(const ha_entity_t *entity)
             char shown[64];
             option_text(&s_choices[i], current_option(&s_choices[i], entity), shown,
                         sizeof(shown));
-            lv_label_set_text_fmt(s_details.choice_labels[i], "%s: %s", s_choices[i].label,
+            lv_label_set_text_fmt(s_details.choice_labels[i], "%s: %s", tr(s_choices[i].label),
                                   shown);
         }
     }
@@ -756,7 +770,7 @@ static lv_obj_t *add_graph(lv_obj_t *page, char *const *ids, size_t count, unsig
         lv_obj_set_size(chart, FULL_WIDTH, CHART_HEIGHT);
         lv_obj_t *range = ui_label(page, &font_text_12, COLOR_DIM);
         lv_obj_set_width(range, FULL_WIDTH);
-        lv_label_set_text_fmt(range, hours == 1 ? "Last hour" : "Last %u hours", hours);
+        lv_label_set_text_fmt(range, hours == 1 ? tr("Last hour") : tr("Last %u hours"), hours);
     }
     return chart;
 }
@@ -794,7 +808,7 @@ void ui_show_graph(char *const *ids, size_t count, unsigned hours)
                         lv_font_get_line_height(&font_text_14));
     }
     update_legend();
-    ui_set_focus(ui_add_row(page, "arrow-left", "Back", on_back, NULL));
+    ui_set_focus(ui_add_row(page, "arrow-left", tr("Back"), on_back, NULL));
     lv_obj_scroll_to_y(page, 0, LV_ANIM_OFF);
 }
 
@@ -816,8 +830,8 @@ static bool can_toggle(const ha_entity_t *entity, bool has_buttons)
 
 static const char *toggle_text(void)
 {
-    return is("scene") || is("script") || is("button") || is("input_button") ? "Run"
-                                                                             : "Toggle";
+    return is("scene") || is("script") || is("button") || is("input_button") ? tr("Run")
+                                                                             : tr("Toggle");
 }
 
 static void on_closed(void)
@@ -938,7 +952,7 @@ void ui_show_details(const char *entity_id, const char *name)
     if (is_measurement(entity)) {
         add_graph(page, &s_details.entity, 1, DEFAULT_HOURS);
     }
-    targets[4] = ui_add_row(page, "arrow-left", "Back", on_back, NULL);
+    targets[4] = ui_add_row(page, "arrow-left", tr("Back"), on_back, NULL);
     lv_obj_set_flex_in_new_track(targets[4], true);
     for (int i = 0; i < 5; i++) {
         if (targets[i]) {

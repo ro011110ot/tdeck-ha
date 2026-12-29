@@ -13,8 +13,9 @@ HERE = Path(__file__).parent
 OUTPUT = HERE.parent.parent / "firmware/components/ui/fonts"
 PACKAGES = ("@mdi/font@7.4.47", "@expo-google-fonts/montserrat@0.4.2")
 CONVERTER = "lv_font_conv@1.5.3"
-# ASCII, Latin-1, dashes, quotes, bullet, ellipsis, subscript two, euro, minus.
-TEXT_RANGE = "0x20-0x7E,0xA0-0xFF,0x2013-0x2014,0x2018-0x201E,0x2022,0x2026,0x2082"
+# ASCII, Latin-1, Latin Extended-A, Romanian, Cyrillic, then dashes, quotes, bullet,
+# ellipsis, subscript two, euro, minus. Montserrat has no Greek, Arabic or Asian letters.
+TEXT_RANGE = "0x20-0x7E,0xA0-0x17F,0x218-0x21B,0x400-0x45F,0x490-0x491,0x2013-0x2014,0x2018-0x201E,0x2022,0x2026,0x2082"
 TEXT_RANGE += ",0x20AC,0x2212"
 TEXT_SIZES = (12, 14, 20)
 ICON_SIZES = (16, 24)

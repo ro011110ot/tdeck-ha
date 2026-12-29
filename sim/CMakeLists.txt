@@ -2,7 +2,7 @@
 # Needs the sources that the firmware build downloads to firmware/managed_components.
 cmake_minimum_required(VERSION 3.22)
 project(tdeck_ha_sim C)
-set(CMAKE_C_STANDARD 17)
+set(CMAKE_C_STANDARD 23)
 set(CMAKE_C_EXTENSIONS ON)
 find_package(CURL REQUIRED)
 find_package(PkgConfig REQUIRED)
