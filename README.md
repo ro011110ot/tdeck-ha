@@ -77,6 +77,10 @@ sim/build/test_config docs/config.example.json
 cd tools/mock_ha && uv run pytest -n 3
 ```
 
+## License
+
+MIT, see [LICENSE](LICENSE).
+
 ## Third-party material
 
 Montserrat (SIL Open Font License 1.1) and Material Design Icons (Apache License 2.0) are

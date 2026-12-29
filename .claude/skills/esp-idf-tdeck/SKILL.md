@@ -12,10 +12,14 @@ Second test 2026-12-29: Wi-Fi, TLS with the certificate bundle, setup page, impo
 SD card, NVS, trackball click, display timeout, reconnect after Wi-Fi loss, live values and
 switching. Third test the same day: long press, control pages, graphs, scrolling. After 5
 minutes 159 KB internal RAM (lowest 124) and 7.5 MB PSRAM were free. The compile time in
-the boot log is not updated by incremental builds, compare the ELF hash. Not confirmed
-yet: removing secrets from the file, mDNS search, setup by keyboard, a run of
-1 hour. One certificate error at the first setup was not explained. Update this after each
-hardware test.
+the boot log is not updated by incremental builds, compare the ELF hash. A run of 7.5 hours
+(version `d63c9ff`, 27,062 s) kept these values constant. Not confirmed yet: removing
+secrets from the file, mDNS search, setup by keyboard, languages, layout file. Update this
+after each hardware test.
+
+`esp_websocket_client` 1.9.0 leaves the TLS fields of `WEBSOCKET_EVENT_ERROR` uninitialised.
+Read them in `DISCONNECTED` or `CLOSED`, and only for `WEBSOCKET_ERROR_TYPE_TCP_TRANSPORT`.
+Before this was fixed, certificate messages could be wrong.
 
 ## Hard rules
 

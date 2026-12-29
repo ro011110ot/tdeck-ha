@@ -164,6 +164,20 @@ static const char *describe(const esp_websocket_error_codes_t *error)
                : "connection failed";
 }
 
+/* The library sets the error fields only for this error type. In WEBSOCKET_EVENT_ERROR they
+ * are uninitialised, the event that ends the connection has the real values. */
+static void note_error(const esp_websocket_event_data_t *event)
+{
+    if (event->error_handle.error_type != WEBSOCKET_ERROR_TYPE_TCP_TRANSPORT) {
+        return;
+    }
+    atomic_store(&s_error, describe(&event->error_handle));
+    ESP_LOGW(TAG, "%s (tls 0x%x, stack 0x%x, certificate 0x%x, http %d)", link_error(),
+             event->error_handle.esp_tls_last_esp_err, event->error_handle.esp_tls_stack_err,
+             event->error_handle.esp_tls_cert_verify_flags,
+             event->error_handle.esp_ws_handshake_status_code);
+}
+
 static void on_event(void *arg, esp_event_base_t base, int32_t id, void *data)
 {
     ha_client_t *client = arg;
@@ -176,16 +190,12 @@ static void on_event(void *arg, esp_event_base_t base, int32_t id, void *data)
     case WEBSOCKET_EVENT_DATA:
         on_data(client, event);
         break;
-    case WEBSOCKET_EVENT_ERROR:
-        atomic_store(&s_error, describe(&event->error_handle));
-        ESP_LOGW(TAG, "%s (tls 0x%x, stack 0x%x, certificate 0x%x, http %d)", link_error(),
-                 event->error_handle.esp_tls_last_esp_err,
-                 event->error_handle.esp_tls_stack_err,
-                 event->error_handle.esp_tls_cert_verify_flags,
-                 event->error_handle.esp_ws_handshake_status_code);
-        break;
     case WEBSOCKET_EVENT_DISCONNECTED:
     case WEBSOCKET_EVENT_CLOSED:
+        note_error(event);
+        ha_client_closed(client);
+        s_wake();
+        break;
     case WEBSOCKET_EVENT_FINISH:
         ha_client_closed(client);
         s_wake();
