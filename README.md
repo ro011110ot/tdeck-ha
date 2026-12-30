@@ -2,25 +2,31 @@
 
 Standalone firmware for the LilyGO T-Deck Plus to show and control Home Assistant.
 
-**Status:** version 0.1.0. Setup, live dashboards, control pages, graphs, languages, the
+**Status:** version 0.1.1. Setup, live dashboards, control pages, graphs, languages, the
 layout file, the maintenance overview and restarting Home Assistant were tested on a
 T-Deck Plus. The other maintenance actions were tested in a simulator only.
 
 ## Install
 
-**With the [bmorcelli Launcher](https://github.com/bmorcelli/Launcher)** (recommended, keeps
-your other firmware): download `tdeck-ha-VERSION-launcher.bin` from the
-[releases](https://github.com/ro011110ot/tdeck-ha/releases), copy it to the SD card or upload it in
+Each [release](https://github.com/ro011110ot/tdeck-ha/releases) has two files with the same
+firmware:
+
+| Your T-Deck Plus | File |
+| --- | --- |
+| **with** the [bmorcelli Launcher](https://github.com/bmorcelli/Launcher) (recommended) | `tdeck-ha-VERSION-launcher.bin` |
+| **without** the Launcher | `tdeck-ha-VERSION-standalone.bin` |
+
+**Launcher version:** keeps your other firmware. Copy the file to the SD card or upload it in
 the web page of the Launcher, and install it there. It needs a partition of 1664 KB. If an
 update does not fit into the old partition, delete only `tdeckh` in the Launcher and install
 again. The settings stay.
 
-**Without the Launcher:** this **replaces the Launcher and its partition table and
-deletes all stored settings**, so other firmware on the device is lost. This image was not tried on a
-device yet, so it is not part of the releases. `tools/release.sh` builds it.
+**Standalone version:** this **replaces the Launcher and its partition table and deletes all
+stored settings**, also when you update, so other firmware on the device is lost. It was not
+tried on a device yet, only its start in an emulator.
 
 ```bash
-esptool --chip esp32s3 write-flash 0x0 tdeck-ha-VERSION-full-flash.bin
+esptool --chip esp32s3 write-flash 0x0 tdeck-ha-VERSION-standalone.bin
 ```
 
 ## Access token

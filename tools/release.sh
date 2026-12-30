@@ -23,6 +23,6 @@ if grep -aq "$HOME" "$build/tdeck_ha.bin" "$build/merged.bin"; then
     exit 1
 fi
 cp "$build/tdeck_ha.bin" "dist/$name-launcher.bin"
-cp "$build/merged.bin" "dist/$name-full-flash.bin"
+cp "$build/merged.bin" "dist/$name-standalone.bin"
 cp "$build/tdeck_ha.elf" "dist/$name.elf" # Decodes crash logs.
-(cd dist && sha256sum "$name-launcher.bin" "$name-full-flash.bin" | tee SHA256SUMS)
+(cd dist && sha256sum "$name-launcher.bin" "$name-standalone.bin" | tee SHA256SUMS)

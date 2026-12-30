@@ -22,8 +22,9 @@ restarted the real Home Assistant from the maintenance area and was connected ag
 itself after 42 seconds.
 
 Not confirmed on the device: mDNS search, setup by keyboard, a normal user's token, all
-maintenance actions except the check and the restart of Home Assistant, the full flash
-image.
+maintenance actions except the check and the restart of Home Assistant, the standalone
+image (`merged.bin`). Its bootloader, table and app start were seen in Espressif's QEMU
+(version 0.1.0), which then hangs in the ADC calibration.
 Update this after each hardware test.
 
 `esp_websocket_client` 1.9.0 leaves the TLS fields of `WEBSOCKET_EVENT_ERROR` uninitialised.
@@ -66,7 +67,8 @@ page and mDNS; `main/` connects everything (tasks, NVS, SD file, inputs).
 takes over ten minutes, later ones use ccache. The build is reproducible, so there is no
 compile time in the image. The version is in `firmware/CMakeLists.txt`.
 A pushed tag `v<version>` runs the same script in `.github/workflows/release.yml`, then all
-tests, and publishes the Launcher image. Start the workflow by hand to test without release.
+tests, and publishes both images: `-launcher.bin` (app only) and `-standalone.bin` (merged,
+for 0x0). The release text is `.github/release-notes.md`. Start the workflow by hand to test without release.
 
 ## References
 
